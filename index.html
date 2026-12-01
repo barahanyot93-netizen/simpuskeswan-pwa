@@ -364,6 +364,22 @@
   .notif-kosong{padding:26px 14px; text-align:center; color:var(--text-muted); font-size:12.5px;}
   @media print{ .topbar-kanan{display:none !important;} }
 
+  /* ---------- Cetak hasil filter ---------- */
+  #cetak-filter-area{display:none;}
+  #cetak-filter-area .cf-ket{font-size:12px; margin:0 0 10px; line-height:1.5;}
+  #cetak-filter-area tr{break-inside:avoid; page-break-inside:avoid;}
+  #cetak-filter-area thead{display:table-header-group;}
+  #cetak-filter-area td, #cetak-filter-area th{text-align:center;}
+  @media print{
+    body.print-filter > *:not(#cetak-filter-area){display:none !important;}
+    body.print-filter #cetak-filter-area{display:block !important;}
+    body.print-filter #cetak-filter-area, body.print-filter #cetak-filter-area *{visibility:visible !important;}
+    body.print-filter #cetak-filter-area{position:static !important; width:100% !important; padding:0 !important;}
+    body.print-filter #cetak-filter-area table{font-size:9.5px; width:100%;}
+    body.print-filter #cetak-filter-area th, body.print-filter #cetak-filter-area td{padding:4px 5px;}
+    body.print-filter #cetak-filter-area tbody.cf-ekor{break-inside:avoid; page-break-inside:avoid;}
+  }
+
   /* ---------- Banner offline ---------- */
   #banner-offline{display:none; position:fixed; left:0; right:0; top:0; z-index:900; background:#8A5A12; color:#fff; font-size:12.5px; font-weight:600; text-align:center; padding:7px 12px; box-shadow:0 2px 8px rgba(0,0,0,.25);}
   body.offline #banner-offline{display:block;}
@@ -2959,7 +2975,9 @@ window.editPelayanan = function(id){
     });
     const dihapus = saudara.filter(x=> !dipertahankan.has(x.id));
     const grupHapus = idGrupHapus();
-    dihapus.forEach(x=>{ arsipkanDoc(batch, 'pelayanan', x, grupHapus); batch.delete(db.collection('pelayanan').doc(x.id)); });
+    const arsip = kumpulArsip();
+    dihapus.forEach(x=>{ arsipkanDoc(arsip, 'pelayanan', x, grupHapus); batch.delete(db.collection('pelayanan').doc(x.id)); });
+    if(!(await arsip.simpan())) return;
     await batch.commit();
     catatAudit('ubah', 'pelayanan', id, `Mengubah entri pelayanan ${hasil.data.namaPeternak||'-'}: ${diubah} baris diubah, ${ditambah} ditambah, ${dihapus.length} dihapus`);
     showToast(`Entri diperbarui (${diubah} diubah, ${ditambah} ditambah, ${dihapus.length} dihapus)`);
@@ -2993,10 +3011,12 @@ async function hapusEntriUtuh(koleksi, semua, doc, nama){
   try{
     const batch = db.batch();
     const grupHapus = idGrupHapus();
-    target.forEach(x=>{ arsipkanDoc(batch, koleksi, x, grupHapus); batch.delete(db.collection(koleksi).doc(x.id)); });
+    const arsip = kumpulArsip();
+    target.forEach(x=>{ arsipkanDoc(arsip, koleksi, x, grupHapus); batch.delete(db.collection(koleksi).doc(x.id)); });
+    if(!(await arsip.simpan())) return;
     await batch.commit();
     catatAudit('hapus', koleksi, doc.id, `Menghapus ${nama} "${doc.jenisLayanan||doc.jenisVaksin||'-'}" untuk ${doc.namaPeternak||doc.namaKegiatan||'-'}${target.length > 1 ? ` (${target.length} baris dalam satu entri)` : ''}`);
-    showToast(target.length > 1 ? `Entri dipindah ke Tong Sampah (${target.length} baris)` : 'Data dipindah ke Tong Sampah');
+    showToast(tongSampahAktif ? (target.length > 1 ? `Entri dipindah ke Tong Sampah (${target.length} baris)` : 'Data dipindah ke Tong Sampah') : 'Data dihapus (tanpa arsip, Tong Sampah belum aktif)');
   }catch(err){ showToast('Gagal menghapus: ' + err.message, true); }
 }
 window.deletePelayanan = async function(id){
@@ -3875,8 +3895,12 @@ function bangunBarFilter(jenis){
     ${c.phms ? `<div class="flt-item"><label>Status PHMS</label><select id="f-${jenis}-phms"><option value="">Semua</option><option value="Suspect">Suspect</option><option value="Tertular">Tertular</option><option value="Tidak">Bukan PHMS</option></select></div>` : ''}
     <div class="flt-item" style="flex:0 0 auto;"><label>&nbsp;</label><button type="button" class="btn btn-ghost btn-sm" id="f-${jenis}-reset">Reset</button></div>
     <div class="flt-item" style="flex:0 0 auto;"><label>&nbsp;</label><button type="button" class="btn btn-ghost btn-sm" id="f-${jenis}-lama">Muat data lama</button></div>
+    <div class="flt-item" style="flex:0 0 auto;"><label>&nbsp;</label><button type="button" class="btn btn-primary btn-sm" id="f-${jenis}-cetak" style="width:auto;">🖨️ Cetak / PDF</button></div>
+    <div class="flt-item" style="flex:0 0 auto;"><label>&nbsp;</label><button type="button" class="btn btn-accent btn-sm" id="f-${jenis}-excel">📊 Excel</button></div>
     <div class="flt-info" id="f-${jenis}-info"></div>`;
   el.querySelectorAll('input,select').forEach(x=> x.addEventListener(x.type==='date'||x.tagName==='SELECT'?'change':'input', ()=>terapkanFilter(jenis)));
+  document.getElementById('f-'+jenis+'-cetak').addEventListener('click', ()=> cetakHasilFilter(jenis));
+  document.getElementById('f-'+jenis+'-excel').addEventListener('click', ()=> excelHasilFilter(jenis));
   document.getElementById('f-'+jenis+'-lama').addEventListener('click', async ()=>{
     try{ await muatSemuaData(); showToast('Seluruh data lama sudah dimuat'); }catch(e){}
   });
@@ -3919,6 +3943,11 @@ function terapkanFilter(jenis){
     return true;
   });
   const aktif = q || dari || sampai || kec || hewan || petugas || phms;
+  hasilFilterTerakhir[jenis] = {hasil, ket: ketFilter(jenis)};
+  // rentang tanggal lebih lama dari jendela data: muat otomatis lalu tampilkan ulang
+  if(dari && dari < batasJendelaData && !sedangMuatLama && (!dataLamaDariTgl || dari < dataLamaDariTgl)){
+    pastikanDataDari(dari).then(()=> terapkanFilter(jenis)).catch(()=>{});
+  }
   c.raw(hasil);
   if(aktif && hasil.length===0 && semua.length){
     document.getElementById('table-'+jenis).innerHTML = `<tr><td class="empty-row" colspan="${c.kolom}">${c.pesanKosong}</td></tr>`;
@@ -3926,6 +3955,69 @@ function terapkanFilter(jenis){
   const info = document.getElementById('f-'+jenis+'-info');
   const ketJendela = dataLamaDariTgl ? '' : ` · otomatis memuat ${JENDELA_BULAN} bulan terakhir`;
   if(info) info.textContent = (aktif ? `Menampilkan ${hasil.length} dari ${semua.length} data` : `${semua.length} data`) + ketJendela;
+}
+/* ---------- Cetak / PDF / Excel hasil filter ---------- */
+const hasilFilterTerakhir = {};
+function ketFilter(jenis){
+  const g = (id)=> document.getElementById('f-'+jenis+'-'+id)?.value || '';
+  const q = (document.getElementById('search-'+jenis)?.value || '').trim();
+  const tglId = (v)=> new Date(v+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'});
+  const bagian = [];
+  if(g('dari') || g('sampai')) bagian.push(`Periode: ${g('dari') ? tglId(g('dari')) : 'awal'} s.d. ${g('sampai') ? tglId(g('sampai')) : 'sekarang'}`);
+  if(g('kec')) bagian.push('Kecamatan: ' + g('kec'));
+  if(g('hewan')) bagian.push('Jenis Hewan: ' + g('hewan'));
+  if(g('petugas')) bagian.push('Petugas: ' + g('petugas'));
+  if(g('phms')) bagian.push('Status PHMS: ' + ({Tidak:'Bukan PHMS'}[g('phms')] || g('phms')));
+  if(q) bagian.push(`Kata kunci: "${q}"`);
+  return bagian.length ? bagian.join(' · ') : 'Semua data (tanpa filter)';
+}
+// Kolom cetak & Excel (sama persis agar hasilnya konsisten)
+const KOLOM_FILTER = {
+  pelayanan:{
+    judul:'Daftar Kegiatan Pelayanan Kesehatan Hewan',
+    kepala:['No','Tanggal','Jenis Layanan','Pemilik','ID Tag','Gampong','Kecamatan','Hewan','Penyakit / Diagnosa','Obat / Terapi','Status','Petugas'],
+    baris:(p,i)=>{ const a = alamatRec(p); return [i+1, fmtDate(p.tanggal), p.jenisLayanan||'-', p.namaPeternak||p.namaKegiatan||'-', idTagRec(p), a.desa, a.kec, p.jenisLayanan==='Pemeriksaan Kesehatan' ? '-' : `${p.jenisTernak||'-'} (${fmtEkorSexDlmKurung(p)})`, p.jenisPenyakit||'-', p.terapi||'-', p.statusPelayanan||p.status||'-', p.petugasNama||'-']; }
+  },
+  vaksinasi:{
+    judul:'Daftar Kegiatan Vaksinasi Hewan',
+    kepala:['No','Tanggal','Jenis Vaksin','Merk','Pemilik','ID Tag','Gampong','Kecamatan','Jenis Hewan','Jumlah','No. Batch','Petugas'],
+    baris:(v,i)=>{ const a = alamatRec(v); return [i+1, fmtDate(v.tanggal), v.jenisVaksin||'-', v.merkVaksin||'-', v.namaPeternak||'-', idTagRec(v), a.desa, a.kec, v.jenisHewan||'-', fmtEkorSex(v), v.noBatch||'-', v.petugasNama||'-']; }
+  }
+};
+function ambilHasilFilter(jenis){
+  const h = hasilFilterTerakhir[jenis];
+  if(!h || !h.hasil.length){ showToast('Tidak ada data untuk dicetak. Atur filter terlebih dahulu.', true); return null; }
+  return h;
+}
+function cetakHasilFilter(jenis){
+  const h = ambilHasilFilter(jenis); if(!h) return;
+  const cfg = KOLOM_FILTER[jenis];
+  const baris = h.hasil.map((x,i)=> '<tr>' + cfg.baris(x,i).map(v=>`<td>${escapeHtml(v)}</td>`).join('') + '</tr>');
+  const n = cfg.kepala.length;
+  const ekor = baris.splice(Math.max(0, baris.length - 3));          // 3 baris terakhir dilekatkan ke tanda tangan
+  const tanggalCetak = new Date().toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'});
+  const kop = (document.querySelector('#laporan-print-area .laporan-kop')?.outerHTML || '') + '<hr class="laporan-garis">';
+  const ttd = `<tr><td colspan="${n}" style="border:none; padding-top:26px; text-align:right;"><div style="display:inline-block; text-align:center; font-size:12px; line-height:1.5;"><div>Seuneubok Teungoh, ${tanggalCetak}</div><div>Kepala UPTD Puskeswan Wilayah II</div><div>Dinas Perkebunan dan Peternakan</div><div>Kabupaten Aceh Barat</div><div style="height:56px;"></div><div style="font-weight:700; text-decoration:underline;">${escapeHtml(namaKepalaUptd || '.........................................')}</div><div>Pembina/NIP. ${escapeHtml(nipKepalaUptd || '-')}</div></div></td></tr>`;
+  let area = document.getElementById('cetak-filter-area');
+  if(!area){ area = document.createElement('div'); area.id = 'cetak-filter-area'; document.body.appendChild(area); }
+  area.innerHTML = `${kop}
+    <h3 style="text-align:center; margin:14px 0 4px; text-transform:uppercase; font-size:14px;">${cfg.judul}</h3>
+    <p class="cf-ket" style="text-align:center;">${escapeHtml(h.ket)}<br>Jumlah data: <b>${h.hasil.length}</b></p>
+    <table><thead><tr>${cfg.kepala.map(k=>`<th>${k}</th>`).join('')}</tr></thead>
+    <tbody>${baris.join('')}</tbody>
+    <tbody class="cf-ekor">${ekor.join('')}${ttd}</tbody></table>`;
+  document.body.classList.add('print-filter');
+  window.print();
+}
+window.addEventListener('afterprint', ()=>{ document.body.classList.remove('print-filter'); const a = document.getElementById('cetak-filter-area'); if(a) a.innerHTML = ''; });
+function excelHasilFilter(jenis){
+  const h = ambilHasilFilter(jenis); if(!h) return;
+  const cfg = KOLOM_FILTER[jenis];
+  const rows = h.hasil.map((x,i)=>{ const v = cfg.baris(x,i), o = {}; cfg.kepala.forEach((k,j)=> o[k] = v[j]); return o; });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), jenis === 'pelayanan' ? 'Pelayanan' : 'Vaksinasi');
+  XLSX.writeFile(wb, `Daftar_${jenis}_${new Date().toISOString().slice(0,10)}.xlsx`);
+  showToast(`File Excel diunduh (${rows.length} data)`);
 }
 function renderPelayananTable(){ terapkanFilter('pelayanan'); }
 function renderVaksinasiTable(){ terapkanFilter('vaksinasi'); }
@@ -4155,8 +4247,10 @@ window.deleteStok = async function(id){
   if(!confirm('Hapus item stok ini?')) return;
   try{
     const batchStok = db.batch();
-    arsipkanDoc(batchStok, 'stok_obat', s || {id}, idGrupHapus());
+    const arsipStok = kumpulArsip();
+    arsipkanDoc(arsipStok, 'stok_obat', s || {id}, idGrupHapus());
     batchStok.delete(db.collection('stok_obat').doc(id));
+    if(!(await arsipStok.simpan())) return;
     await batchStok.commit();
     catatAudit('hapus', 'stok_obat', id, `Menghapus stok "${s?.namaObat||'-'}"`);
     showToast('Item stok dihapus');
@@ -5426,6 +5520,27 @@ document.getElementById('btn-gabung-akun').addEventListener('click', async ()=>{
 ========================================================= */
 function idGrupHapus(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 // Menyalin dokumen ke koleksi tong_sampah dalam batch yang SAMA dengan penghapusannya (atomik: tidak mungkin terhapus tanpa tersalin)
+let tongSampahAktif = true;   // menjadi false bila aturan Firestore belum diperbarui (Tong Sampah ditolak) dan pengguna memilih lanjut tanpa arsip
+// Mengumpulkan salinan arsip lalu menyimpannya SEBELUM penghapusan. Bila aturan Firestore belum diperbarui, pengguna ditanya dulu.
+function kumpulArsip(){
+  const item = [];
+  return {
+    set(ref, data){ item.push([ref, data]); },
+    async simpan(){
+      if(!item.length || !tongSampahAktif) return true;
+      const b = db.batch(); item.forEach(([r,d])=> b.set(r,d));
+      if(!navigator.onLine){ b.commit().catch(()=>{}); return true; }       // offline: antre bersama penghapusan
+      try{ await b.commit(); return true; }
+      catch(err){
+        if(/permission|insufficient/i.test((err.code||'') + ' ' + (err.message||''))){
+          if(confirm('Tong Sampah belum aktif karena aturan database (Firestore Rules) belum diperbarui.\n\nOK = tetap hapus TANPA arsip (tidak bisa dikembalikan)\nBatal = jangan hapus dulu')){ tongSampahAktif = false; return true; }
+          return false;
+        }
+        throw err;
+      }
+    }
+  };
+}
 function arsipkanDoc(batch, koleksi, x, grup){
   const {id, ...isi} = x;
   const ringkas = [isi.jenisLayanan || isi.jenisVaksin || isi.namaObat, isi.namaPeternak || isi.namaKegiatan, isi.jenisTernak || isi.jenisHewan, isi.jenisPenyakit].filter(Boolean).join(' · ');
