@@ -497,6 +497,7 @@
         <input type="password" id="login-password" placeholder="Masukkan kata sandi" required>
       </div>
       <button type="submit" class="btn btn-primary">Masuk</button>
+      <div style="text-align:center; margin-top:12px;"><a id="btn-lupa-sandi" style="font-size:13px; color:var(--accent-dark); font-weight:600; cursor:pointer;">Lupa kata sandi?</a></div>
     </form>
 
     <div style="text-align:center; margin-top:18px; font-size:12.5px; color:var(--text-muted);">
@@ -544,6 +545,7 @@
           </div>
         </div>
         <span class="logout-link" id="btn-logout">Keluar akun →</span>
+        <span class="logout-link" id="btn-ganti-sandi" style="display:block; color:#C4CDBD; margin-top:6px;">🔑 Ganti kata sandi</span>
       </div>
     </aside>
 
@@ -1283,6 +1285,19 @@
 <datalist id="dl-gampong"></datalist>
 <datalist id="dl-pemilik"></datalist>
 <div id="banner-offline">📴 Tidak ada koneksi — data tetap bisa dilihat. Simpanan baru menunggu sinyal dan akan terkirim otomatis, jangan tutup aplikasi.</div>
+<div id="reset-overlay" style="display:none; position:fixed; inset:0; z-index:1200; background:var(--primary-dark); align-items:center; justify-content:center; padding:20px;">
+  <div class="login-card">
+    <h1 style="margin-bottom:6px;">Atur Kata Sandi Baru</h1>
+    <p class="sub" id="reset-sub" style="margin-bottom:18px;">Memeriksa tautan...</p>
+    <div class="login-error" id="reset-error"></div>
+    <div id="reset-form" style="display:none;">
+      <div class="field"><label>Kata Sandi Baru (minimal 8 karakter)</label><input type="password" id="reset-sandi1" autocomplete="new-password"></div>
+      <div class="field"><label>Ulangi Kata Sandi Baru</label><input type="password" id="reset-sandi2" autocomplete="new-password"></div>
+      <button class="btn btn-primary" id="btn-reset-simpan">Simpan Kata Sandi</button>
+    </div>
+    <div style="text-align:center; margin-top:14px;"><a id="btn-reset-tutup" style="font-size:13px; color:var(--accent-dark); font-weight:600; cursor:pointer;">Kembali ke halaman masuk</a></div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <!-- FIREBASE SDK (compat, mudah dipahami untuk pemula) -->
@@ -1467,7 +1482,12 @@ function terjemahkanErrorFirebase(err){
     'auth/wrong-password':'Kata sandi salah.',
     'auth/invalid-credential':'Email atau kata sandi salah.',
     'auth/email-already-in-use':'Email ini sudah terdaftar.',
-    'auth/weak-password':'Kata sandi minimal 6 karakter.',
+    'auth/weak-password':'Kata sandi terlalu lemah (minimal 8 karakter).',
+    'auth/too-many-requests':'Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.',
+    'auth/network-request-failed':'Tidak ada koneksi internet. Coba lagi saat ada sinyal.',
+    'auth/requires-recent-login':'Demi keamanan, keluar lalu masuk lagi, kemudian ulangi.',
+    'auth/expired-action-code':'Tautan sudah kedaluwarsa. Minta tautan baru.',
+    'auth/invalid-action-code':'Tautan tidak valid atau sudah pernah dipakai. Minta tautan baru.',
   };
   return map[code] || ('Terjadi kesalahan: ' + err.message);
 }
@@ -1550,6 +1570,77 @@ document.getElementById('btn-push-aktif')?.addEventListener('click', ()=> daftar
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   window.addEventListener('load', ()=> navigator.serviceWorker.register('firebase-messaging-sw.js').catch(e=> console.warn('Service worker tidak aktif:', e.message)));
 }
+
+/* =========================================================
+   KATA SANDI: lupa, ganti (saat sudah login), dan penanganan tautan reset di domain sendiri
+========================================================= */
+let modalTanpaBatas = false;   // modal tertentu (ganti kata sandi) boleh dipakai akun peninjau
+document.getElementById('btn-lupa-sandi')?.addEventListener('click', async ()=>{
+  const errBox = document.getElementById('login-error');
+  const email = document.getElementById('login-email').value.trim();
+  if(!email){ errBox.textContent = 'Isi email Anda di kolom Email terlebih dahulu, lalu tekan "Lupa kata sandi?".'; errBox.style.display = 'block'; return; }
+  const tombol = document.getElementById('btn-lupa-sandi');
+  if(tombol.dataset.tunggu){ return; }
+  tombol.dataset.tunggu = '1'; tombol.style.opacity = '.5';
+  try{
+    await auth.sendPasswordResetEmail(email);
+    errBox.style.display = 'none';
+    alert('Permintaan diterima.\n\nJika email terdaftar, tautan atur ulang dikirim ke ' + email + '.\n\n• Periksa juga folder Spam/Promosi.\n• Tautan hanya berlaku singkat dan sekali pakai. Buka segera di Chrome.\n• Email dari Yahoo kadang terlambat atau diblokir; bila tidak masuk dalam 10 menit, minta Admin membantu atau gunakan email Gmail.');
+  }catch(err){
+    errBox.textContent = terjemahkanErrorFirebase(err); errBox.style.display = 'block';
+  }finally{
+    setTimeout(()=>{ delete tombol.dataset.tunggu; tombol.style.opacity = '1'; }, 60000);   // jeda 60 detik agar tidak menumpuk permintaan
+  }
+});
+
+document.getElementById('btn-ganti-sandi')?.addEventListener('click', ()=>{
+  modalTanpaBatas = true;
+  openModal('Ganti Kata Sandi', `
+    <div class="field"><label>Kata Sandi Saat Ini</label><input type="password" id="f-sandi-lama" autocomplete="current-password"></div>
+    <div class="field"><label>Kata Sandi Baru (minimal 8 karakter)</label><input type="password" id="f-sandi-baru" autocomplete="new-password"></div>
+    <div class="field"><label>Ulangi Kata Sandi Baru</label><input type="password" id="f-sandi-baru2" autocomplete="new-password"></div>
+    <p style="font-size:12px; color:var(--text-muted); margin:0;">Setelah diganti, perangkat lain yang sedang masuk tetap bisa dipakai sampai sesinya berakhir.</p>`,
+  async ()=>{
+    const lama = document.getElementById('f-sandi-lama').value, baru = document.getElementById('f-sandi-baru').value, baru2 = document.getElementById('f-sandi-baru2').value;
+    if(!lama){ showToast('Isi kata sandi saat ini', true); return; }
+    if(baru.length < 8){ showToast('Kata sandi baru minimal 8 karakter', true); return; }
+    if(baru !== baru2){ showToast('Pengulangan kata sandi baru tidak sama', true); return; }
+    if(baru === lama){ showToast('Kata sandi baru harus berbeda dari yang lama', true); return; }
+    try{
+      const cred = firebase.auth.EmailAuthProvider.credential(currentUser.email, lama);
+      await currentUser.reauthenticateWithCredential(cred);
+      await currentUser.updatePassword(baru);
+      closeModal(); showToast('Kata sandi berhasil diganti');
+    }catch(err){ showToast(terjemahkanErrorFirebase(err), true); }
+  });
+});
+
+// Tautan atur ulang kata sandi yang dibuka di alamat aplikasi ini (?mode=resetPassword&oobCode=...)
+(function tanganiTautanReset(){
+  const q = new URLSearchParams(location.search);
+  if(q.get('mode') !== 'resetPassword' || !q.get('oobCode')) return;
+  const kode = q.get('oobCode');
+  const ov = document.getElementById('reset-overlay'), sub = document.getElementById('reset-sub'), err = document.getElementById('reset-error'), form = document.getElementById('reset-form');
+  ov.style.display = 'flex';
+  const tutup = ()=>{ ov.style.display = 'none'; history.replaceState(null, '', location.pathname); };
+  document.getElementById('btn-reset-tutup').addEventListener('click', tutup);
+  auth.verifyPasswordResetCode(kode).then(email=>{
+    sub.textContent = 'Akun: ' + email; form.style.display = 'block';
+  }).catch(e=>{
+    sub.textContent = 'Tautan tidak bisa dipakai.'; err.textContent = terjemahkanErrorFirebase(e) + ' Tutup halaman ini, tekan "Lupa kata sandi?", lalu buka tautan yang BARU segera setelah email masuk.'; err.style.display = 'block';
+  });
+  document.getElementById('btn-reset-simpan').addEventListener('click', async ()=>{
+    const a = document.getElementById('reset-sandi1').value, b = document.getElementById('reset-sandi2').value;
+    err.style.display = 'none';
+    if(a.length < 8){ err.textContent = 'Kata sandi minimal 8 karakter.'; err.style.display = 'block'; return; }
+    if(a !== b){ err.textContent = 'Pengulangan kata sandi tidak sama.'; err.style.display = 'block'; return; }
+    try{
+      await auth.confirmPasswordReset(kode, a);
+      form.style.display = 'none'; sub.textContent = 'Kata sandi berhasil diubah. Silakan masuk dengan kata sandi baru.';
+      history.replaceState(null, '', location.pathname);
+    }catch(e){ err.textContent = terjemahkanErrorFirebase(e); err.style.display = 'block'; }
+  });
+})();
 
 function perbaruiStatusKoneksi(){
   document.body.classList.toggle('offline', !navigator.onLine);
@@ -1728,10 +1819,10 @@ function openModal(title, fieldsHtml, onSave){
   modalOnSave = onSave;
   modalBackdrop.classList.add('show');
 }
-function closeModal(){ modalBackdrop.classList.remove('show'); }
+function closeModal(){ modalBackdrop.classList.remove('show'); modalTanpaBatas = false; }
 document.getElementById('modal-cancel').addEventListener('click', closeModal);
 document.getElementById('modal-save').addEventListener('click', async ()=>{
-  if(isPeninjauUser){ showToast('Akun peninjau hanya bisa melihat data', true); return; }
+  if(isPeninjauUser && !modalTanpaBatas){ showToast('Akun peninjau hanya bisa melihat data', true); return; }
   if(modalOnSave){
     const btn = document.getElementById('modal-save');
     const originalText = btn.textContent;
@@ -4376,7 +4467,7 @@ function renderPetugasTable(list){
     const disabledStok = p.role === 'Admin' ? 'disabled title="Admin otomatis punya akses Stok"' : '';
     return `
     <tr>
-      <td><b>${escapeHtml(p.nama)||'-'}</b></td>
+      <td><b>${escapeHtml(p.nama)||'-'}</b><br><span class="sub-text" style="user-select:all;">UID: ${escapeHtml(p.id)}</span></td>
       <td>${escapeHtml(p.email)||'-'}</td>
       <td>${roleBadge(p.role)}</td>
       <td>${statusBadge}</td>
@@ -4411,6 +4502,10 @@ window.editJabatanPetugas = function(id){
   `;
   openModal('Ubah Jabatan Petugas', fieldsHtml, async ()=>{
     const jabatanBaru = document.getElementById('f-jabatan-petugas').value;
+    if(p.role === 'Admin' && jabatanBaru !== 'Admin'){
+      if(id === currentUser.uid){ showToast('Jabatan Admin Anda sendiri tidak bisa diturunkan. Minta Admin lain melakukannya.', true); return; }
+      if(jumlahAdminAktif() <= 1){ showToast('Ini satu-satunya Admin aktif. Tambah Admin lain dulu.', true); return; }
+    }
     try{
       await db.collection('petugas').doc(id).update({role: jabatanBaru});
       catatAudit('ubah', 'petugas', id, `Mengubah jabatan "${p.nama}" dari "${p.role}" menjadi "${jabatanBaru}"`);
@@ -4421,9 +4516,11 @@ window.editJabatanPetugas = function(id){
     }
   });
 };
+function jumlahAdminAktif(){ return petugasCache.filter(x=> x.role === 'Admin' && x.aktif !== false).length; }
 window.toggleAktifPetugas = async function(id, sedangAktif){
   if(id === currentUser.uid){ showToast('Tidak bisa menonaktifkan akun sendiri', true); return; }
   const p = petugasCache.find(x=>x.id===id);
+  if(sedangAktif && p?.role === 'Admin' && jumlahAdminAktif() <= 1){ showToast('Ini satu-satunya Admin aktif. Tambah Admin lain dulu sebelum menonaktifkan.', true); return; }
   const konfirmasi = sedangAktif
     ? `Nonaktifkan akun ${p?.nama||'petugas ini'}? Petugas ini tidak akan bisa login lagi.`
     : `Aktifkan kembali akun ${p?.nama||'petugas ini'}?`;
