@@ -4246,8 +4246,18 @@ const REKAP_ARSIP_PENGOBATAN = [
   [2026,7,"Bubon","Beurawang","Avitaminosis",{Sapi:2}],
   [2026,7,"Bubon","Blang Sibeutong","Diare",{Sapi:3}]
 ];
-// [tahun, bulan, kecamatan, gampong, jenis hewan, jenis vaksin, jumlah]  (belum ada data; diisi bila rekap vaksinasi lama dikirim)
-const REKAP_ARSIP_VAKSINASI = [];
+// [tahun, bulan, kecamatan, gampong, jenis hewan, jenis vaksin, jumlah]  (arsip: Februari & Mei 2026; bulan lain dari aplikasi)
+const REKAP_ARSIP_VAKSINASI = [
+  [2026,2,"Arongan Lambalek","Seuneubok Teungoh","Sapi","PMK",70],
+  [2026,2,"Arongan Lambalek","Gunong Pulo","Sapi","PMK",120],
+  [2026,2,"Arongan Lambalek","Ujong Simpang","Sapi","PMK",42],
+  [2026,2,"Arongan Lambalek","Ujong Simpang","Kerbau","PMK",7],
+  [2026,2,"Arongan Lambalek","Peulanteu LB","Sapi","PMK",134],
+  [2026,2,"Arongan Lambalek","Peulanteu LB","Kerbau","PMK",17],
+  [2026,5,"Arongan Lambalek","Pante Mutia","Sapi","PMK",80],
+  [2026,5,"Bubon","Blang Sibeutong","Kerbau","PMK",50],
+  [2026,5,"Bubon","Peulanteu SP","Kerbau","PMK",30]
+];
 
 const URUT_SPESIES_REKAP = ['Sapi','Kerbau','Kambing','Domba','Kuda','Ayam','Itik','Puyuh','Angsa','Anjing','Kucing','Kelinci','Kera','Burung','Satwa Liar','Lainnya'];
 const PETA_PENYAKIT_REKAP = {
@@ -4385,7 +4395,9 @@ function modelRekapTerpilih(){
 }
 function sel_selPeriode(tahun, arr){
   const b = [...bulanArsip(arr, tahun)].sort((a,c)=>a-c);
-  return b.length ? `${NAMA_BULAN_REKAP[b[0]-1]}–${NAMA_BULAN_REKAP[b[b.length-1]-1]}` : '';
+  if(!b.length) return '';
+  const tgl = b.every((x,i)=> i===0 || x === b[i-1]+1);
+  return tgl && b.length > 1 ? `${NAMA_BULAN_REKAP[b[0]-1]}–${NAMA_BULAN_REKAP[b[b.length-1]-1]}` : b.map(x=>NAMA_BULAN_REKAP[x-1]).join(', ');
 }
 function sel_selCells(m, r){
   if(m.jenis === 'pengobatan') return [r.no, r.kec, r.tampil, r.spesies, r.jumlah];
@@ -4409,7 +4421,7 @@ async function renderRekapTahunan(){
   const per = sel_selPeriode(tahun, arr);
   let info = `${m.jenis === 'pengobatan' ? 'Jumlah ekor' : 'Jumlah hewan divaksin'}: <b>${m.grand.toLocaleString('id-ID')}</b>`;
   if(per) info += ` · data arsip rekap manual (${per} ${tahun}): ${m.jmlArsip.toLocaleString('id-ID')} · dari aplikasi: ${m.jmlApp.toLocaleString('id-ID')}`;
-  if(m.jenis === 'vaksinasi' && tahun === 2026 && !per) info += ' · <span style="color:#8A5A12;">data vaksinasi Januari–Juli 2026 belum dimasukkan (hanya dari aplikasi)</span>';
+  
   sel('rt-info').innerHTML = info;
 }
 function bangunPilihanTahunRekap(){
@@ -4417,7 +4429,7 @@ function bangunPilihanTahunRekap(){
   const now = new Date().getFullYear();
   for(let y = now; y >= Math.min(2025, now); y--) s.insertAdjacentHTML('beforeend', `<option value="${y}">${y}</option>`);
   const per = sel_selPeriode(2026, REKAP_ARSIP_PENGOBATAN);
-  sel('rt-sumber').textContent = `Data ${per} 2026 berasal dari arsip rekap manual (tanpa data pemilik); bulan setelahnya dihitung otomatis dari data aplikasi tanpa hitung ganda. Penyakit diurutkan dari yang paling banyak.`;
+  sel('rt-sumber').textContent = `Pengobatan: ${per} 2026 dari arsip rekap manual. Vaksinasi: ${sel_selPeriode(2026, REKAP_ARSIP_VAKSINASI)} 2026 dari arsip. Bulan lainnya dihitung otomatis dari data aplikasi, tanpa hitung ganda (bulan yang sudah ada di aplikasi tidak diambil dari arsip). Penyakit diurutkan dari yang paling banyak.`;
 }
 function cetakRekapTahunan(){
   const m = modelRekapTerpilih(); if(m.kosong){ showToast('Tidak ada data untuk dicetak', true); return; }
