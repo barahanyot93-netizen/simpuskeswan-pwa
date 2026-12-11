@@ -1147,7 +1147,7 @@
             <div class="flt-bar" style="margin-bottom:14px;">
               <div class="flt-item"><label>Tahun</label><select id="rt-tahun"></select></div>
               <div class="flt-item"><label>Laporan</label><select id="rt-jenis"><option value="pengobatan">Pelayanan Pengobatan</option><option value="vaksinasi">Kegiatan Vaksinasi</option></select></div>
-              <div class="flt-item" id="rt-urut-wrap"><label>Susunan Pengobatan</label><select id="rt-mode"><option value="kec">Per Kecamatan</option><option value="gab">Gabungan 3 Kecamatan</option></select></div>
+              <div class="flt-item" id="rt-urut-wrap"><label>Susunan Pengobatan</label><select id="rt-mode"><option value="kec">Per Kecamatan</option><option value="gab">Gabungan 3 Kecamatan</option><option value="gam">Per Gampong</option></select></div>
               <div class="flt-item" style="flex:0 0 auto;"><label>&nbsp;</label><button class="btn btn-primary btn-sm" id="rt-tampil" style="width:auto;">Tampilkan</button></div>
               <div class="flt-item" style="flex:0 0 auto;"><label>&nbsp;</label><button class="btn btn-ghost btn-sm" id="rt-cetak">🖨️ Cetak / PDF</button></div>
               <div class="flt-item" style="flex:0 0 auto;"><label>&nbsp;</label><button class="btn btn-accent btn-sm" id="rt-excel">📊 Excel</button></div>
@@ -1909,7 +1909,7 @@ const SISTEM_PELAYANAN = ['Aktif','Semi Aktif','Pasif'];
 // Bila ada penyesuaian ejaan/penambahan Gampong, cukup ubah daftar di bawah ini.
 const GAMPONG_RESMI = {
   'Arongan Lambalek': ['Alue Bagok','Alue Batee','Alue Sundak','Arongan','Cot Buloh','Cot Juru Mudi','Cot Kumbang','Drien Rampak','Gunong Pulo','Karang Hampa','Keub','Kubu','Pante Mutia','Panton Bahagia','Panton Makmur','Peulanteu LB','Peuribu','Rimba Langgeh','Seuneubok Lhong','Seuneubok Teungoh','Simpang Peut','Suak Bidok','Suak Ie Beuso','Suak Keumudai','Teupin Peuraho','Ujong Beusa','Ujong Simpang'],
-  'Woyla Barat': ['Alue Keumuneng','Alue Leuhob','Alue Perman','Blang Cot Mameh','Blang Cot Rubek','Blang Luah','Cot Lagan WB','Cot Rambong','Ie Sayang','Karak','Kulam Kaju','Lhok Malee','Lubuk Pasi Ara','Lueng Baro','Mon Pasong','Napai','Pasi Jeut','Pasi Malee','Pasi Mali','Pasi Panyang','Peuleukeung','Simpang Teumaroem','Ule Pulo','Ulei Pasi Ara'],
+  'Woyla Barat': ['Alue Keumuneng','Alue Leuhob','Alue Perman','Blang Cot Mameh','Blang Cot Rubek','Blang Luah','Cot Lagan WB','Cot Rambong','Ie Sayang','Karak','Kulam Kaju','Lhok Malee','Leubok Pasi Ara','Lueng Baro','Mon Pasong','Napai','Pasi Jeut','Pasi Malee','Pasi Mali','Pasi Panyang','Peuleukeung','Simpang Teumaroem','Ule Pulo','Ulei Pasi Ara'],
   'Bubon': ['Alue Bakong','Alue Lhok','Beurawang','Blang Sibeutong','Cot Keumuneng','Cot Lada','Gunong Panah','Kuala Pling','Kuta Padang','Layung','Liceh','Peulanteu SP','Rambong','Seumuleng','Seuneubok Trap','Suak Pangkat','Ulee Blang']
 };
 const STATUS_PELAYANAN = ['Sembuh','Masih Sakit','Mati','Potong Paksa','Selesai'];
@@ -2118,7 +2118,7 @@ function selPemilikHtml(rec){
 // Ejaan lama/variasi yang otomatis diarahkan ke nama resmi (data lama tetap terbaca dengan benar)
 const GAMPONG_ALIAS = {
   'Arongan Lambalek': {'peulanteu':'Peulanteu LB'},
-  'Woyla Barat': {'alue keumuning':'Alue Keumuneng','alue leuhop':'Alue Leuhob','alue permen':'Alue Perman','blang luah leuhop mameh':'Blang Luah','cot lagan leuhop mameh':'Cot Lagan WB','cot lagan':'Cot Lagan WB','simpang keumaron':'Simpang Teumaroem'},
+  'Woyla Barat': {'alue keumuning':'Alue Keumuneng','alue leuhop':'Alue Leuhob','alue permen':'Alue Perman','blang luah leuhop mameh':'Blang Luah','cot lagan leuhop mameh':'Cot Lagan WB','cot lagan':'Cot Lagan WB','simpang keumaron':'Simpang Teumaroem','lubuk pasi ara':'Leubok Pasi Ara','lubok pasi ara':'Leubok Pasi Ara','leubok pasie ara':'Leubok Pasi Ara','leubok pasi':'Leubok Pasi Ara'},
   'Bubon': {'peulanteu':'Peulanteu SP'}
 };
 function resmiGampong(kec, desa){
@@ -4075,8 +4075,8 @@ function terapkanFilter(jenis){
 // [tahun, bulan, kecamatan, gampong, penyakit, {spesies: jumlah}]
 const REKAP_ARSIP_PENGOBATAN = [
   [2026,1,"Arongan Lambalek","Cot Buloh","Avitaminosis",{Kerbau:2}],
-  [2026,1,"Arongan Lambalek","Leubok Pasi Ara","Fever",{Kerbau:1}],
-  [2026,1,"Arongan Lambalek","Leubok Pasi Ara","Lumpy Skin Disease",{Sapi:1}],
+  [2026,1,"Woyla Barat","Leubok Pasi Ara","Fever",{Kerbau:1}],
+  [2026,1,"Woyla Barat","Leubok Pasi Ara","Lumpy Skin Disease",{Sapi:1}],
   [2026,1,"Arongan Lambalek","Panton Bahagia","Avitaminosis",{Kerbau:1}],
   [2026,1,"Arongan Lambalek","Seuneubok Lhong","Lumpy Skin Disease",{Sapi:3}],
   [2026,1,"Arongan Lambalek","Seuneubok Teungoh","Distokia",{Sapi:1}],
@@ -4092,8 +4092,8 @@ const REKAP_ARSIP_PENGOBATAN = [
   [2026,1,"Woyla Barat","Blang Luah","Avitaminosis",{Sapi:38,Kerbau:46,Kambing:17}],
   [2026,1,"Woyla Barat","Blang Luah","Helminthiasis",{Sapi:10}],
   [2026,1,"Woyla Barat","Cot Rambong","Avitaminosis",{Kerbau:1}],
-  [2026,1,"Woyla Barat","Lubuk Pasi Ara","Fever",{Kerbau:1}],
-  [2026,1,"Woyla Barat","Lubuk Pasi Ara","Lumpy Skin Disease",{Sapi:1}],
+  [2026,1,"Woyla Barat","Leubok Pasi Ara","Fever",{Kerbau:1}],
+  [2026,1,"Woyla Barat","Leubok Pasi Ara","Lumpy Skin Disease",{Sapi:1}],
   [2026,1,"Woyla Barat","Lhok Malee","Avitaminosis",{Kerbau:89}],
   [2026,1,"Woyla Barat","Lhok Malee","Helminthiasis",{Kerbau:20}],
   [2026,1,"Woyla Barat","Napai","Avitaminosis",{Sapi:37,Kambing:23}],
@@ -4105,7 +4105,7 @@ const REKAP_ARSIP_PENGOBATAN = [
   [2026,1,"Woyla Barat","Peuleukeung","Scabiosis",{Kambing:30}],
   [2026,1,"Woyla Barat","Ule Pulo","Retensio secundinae",{Sapi:1}],
   [2026,1,"Bubon","Beurawang","Avitaminosis",{Kerbau:3}],
-  [2026,1,"Bubon","Kuta Padang Layung","Fever",{Kerbau:1}],
+  [2026,1,"Bubon","Kuta Padang","Fever",{Kerbau:1}],
   [2026,1,"Bubon","Rambong","Avitaminosis",{Kerbau:3}],
   [2026,1,"Bubon","Seuneubok Trap","Avitaminosis",{Kerbau:1}],
   [2026,2,"Arongan Lambalek","Arongan","Gangguan Sistem Saraf",{Sapi:1}],
@@ -4127,7 +4127,7 @@ const REKAP_ARSIP_PENGOBATAN = [
   [2026,2,"Woyla Barat","Alue Perman","Arthritis",{Kerbau:5}],
   [2026,2,"Woyla Barat","Blang Cot Mameh","Scabiosis",{Kambing:8}],
   [2026,2,"Woyla Barat","Kulam Kaju","Helminthiasis",{Kambing:7}],
-  [2026,2,"Woyla Barat","Lubuk Pasi Ara","Avitaminosis",{Sapi:1}],
+  [2026,2,"Woyla Barat","Leubok Pasi Ara","Avitaminosis",{Sapi:1}],
   [2026,2,"Woyla Barat","Ulei Pasi Ara","Scabiosis",{Kambing:25}],
   [2026,2,"Bubon","Beurawang","Avitaminosis",{Kerbau:3}],
   [2026,2,"Bubon","Seuneubok Trap","Scabiosis",{Kerbau:1}],
@@ -4139,7 +4139,7 @@ const REKAP_ARSIP_PENGOBATAN = [
   [2026,3,"Arongan Lambalek","Ujong Simpang","Avitaminosis",{Sapi:1}],
   [2026,3,"Woyla Barat","Blang Cot Mameh","Helminthiasis",{Sapi:2}],
   [2026,3,"Woyla Barat","Blang Luah","Arthritis",{Kerbau:1}],
-  [2026,3,"Woyla Barat","Lubuk Pasi Ara","Helminthiasis",{Sapi:1}],
+  [2026,3,"Woyla Barat","Leubok Pasi Ara","Helminthiasis",{Sapi:1}],
   [2026,3,"Woyla Barat","Lhok Malee","Arthritis",{Kerbau:2}],
   [2026,3,"Woyla Barat","Lhok Malee","Scabiosis",{Kambing:4}],
   [2026,3,"Woyla Barat","Ule Pulo","Pink Eye",{Kambing:6}],
@@ -4166,8 +4166,8 @@ const REKAP_ARSIP_PENGOBATAN = [
   [2026,4,"Woyla Barat","Alue Perman","Helminthiasis",{Sapi:1}],
   [2026,4,"Woyla Barat","Karak","Avitaminosis",{Kerbau:60}],
   [2026,4,"Woyla Barat","Karak","Helminthiasis",{Kerbau:20}],
-  [2026,4,"Woyla Barat","Lubuk Pasi Ara","Helminthiasis",{Sapi:2}],
-  [2026,4,"Woyla Barat","Lubuk Pasi Ara","Orf",{Kambing:8}],
+  [2026,4,"Woyla Barat","Leubok Pasi Ara","Helminthiasis",{Sapi:2}],
+  [2026,4,"Woyla Barat","Leubok Pasi Ara","Orf",{Kambing:8}],
   [2026,4,"Woyla Barat","Lhok Malee","Arthritis",{Kerbau:2}],
   [2026,4,"Woyla Barat","Lhok Malee","Helminthiasis",{Kerbau:3}],
   [2026,4,"Woyla Barat","Napai","Scabiosis",{Kambing:3}],
@@ -4183,8 +4183,8 @@ const REKAP_ARSIP_PENGOBATAN = [
   [2026,5,"Arongan Lambalek","Simpang Peut","Retensio secundinae",{Sapi:1}],
   [2026,5,"Arongan Lambalek","Suak Keumudai","Timpany",{Sapi:1}],
   [2026,5,"Woyla Barat","Karak","Scabiosis",{Kambing:7}],
-  [2026,5,"Woyla Barat","Lubuk Pasi Ara","Arthritis",{Sapi:1}],
-  [2026,5,"Woyla Barat","Lubuk Pasi Ara","Lumpy Skin Disease",{Sapi:1}],
+  [2026,5,"Woyla Barat","Leubok Pasi Ara","Arthritis",{Sapi:1}],
+  [2026,5,"Woyla Barat","Leubok Pasi Ara","Lumpy Skin Disease",{Sapi:1}],
   [2026,5,"Woyla Barat","Lhok Malee","Arthritis",{Sapi:1}],
   [2026,5,"Woyla Barat","Lhok Malee","Scabiosis",{Kambing:3}],
   [2026,5,"Woyla Barat","Pasi Mali","Scabiosis",{Kambing:10}],
@@ -4233,8 +4233,8 @@ const REKAP_ARSIP_PENGOBATAN = [
   [2026,7,"Arongan Lambalek","Suak Ie Beuso","Hernia",{Sapi:1}],
   [2026,7,"Arongan Lambalek","Suak Keumudai","Tympani",{Sapi:1}],
   [2026,7,"Woyla Barat","Blang Cot Mameh","Helminthiasis",{Sapi:2}],
-  [2026,7,"Woyla Barat","Lubuk Pasi Ara","Scabiosis",{Kambing:3}],
-  [2026,7,"Woyla Barat","Lubuk Pasi Ara","Orf",{Sapi:1}],
+  [2026,7,"Woyla Barat","Leubok Pasi Ara","Scabiosis",{Kambing:3}],
+  [2026,7,"Woyla Barat","Leubok Pasi Ara","Orf",{Sapi:1}],
   [2026,7,"Woyla Barat","Blang Luah","Scabiosis",{Kambing:6}],
   [2026,7,"Woyla Barat","Blang Luah","Helminthiasis",{Kambing:5}],
   [2026,7,"Woyla Barat","Blang Luah","Diare",{Sapi:2}],
@@ -4290,14 +4290,15 @@ const NAMA_BULAN_REKAP = ['Januari','Februari','Maret','April','Mei','Juni','Jul
 function kumpulPengobatanRekap(tahun){
   const data = []; const ada = bulanArsip(REKAP_ARSIP_PENGOBATAN, tahun);
   REKAP_ARSIP_PENGOBATAN.filter(r=>r[0]===tahun).forEach(r=>{
-    Object.entries(r[5]).forEach(([sp,n])=> data.push({kec:r[2], penyakit:normPenyakitRekap(r[4]), spesies:normSpesiesRekap(sp), jumlah:n, arsip:true}));
+    Object.entries(r[5]).forEach(([sp,n])=> data.push({kec:r[2], gampong:resmiGampong(r[2], r[3]) || r[3] || '(Tanpa Gampong)', penyakit:normPenyakitRekap(r[4]), spesies:normSpesiesRekap(sp), jumlah:n, arsip:true}));
   });
   pelayananCache.forEach(p=>{
     if(p.jenisLayanan === 'Pemeriksaan Kesehatan') return;
     const dt = tglRekap(p.tanggal);
     if(dt.getFullYear() !== tahun || ada.has(dt.getMonth()+1)) return;
     const n = Number(p.jumlahTernak)||0; if(n <= 0) return;
-    data.push({kec: alamatRec(p).kec === '-' ? '(Tanpa Kecamatan)' : alamatRec(p).kec, penyakit:normPenyakitRekap(p.jenisPenyakit || p.jenisLayanan), spesies:normSpesiesRekap(p.jenisTernak), jumlah:n, arsip:false});
+    const al = alamatRec(p), kc = al.kec === '-' ? '(Tanpa Kecamatan)' : al.kec;
+    data.push({kec:kc, gampong:resmiGampong(kc, al.desa) || (al.desa && al.desa !== '-' ? al.desa : '(Tanpa Gampong)'), penyakit:normPenyakitRekap(p.jenisPenyakit || p.jenisLayanan), spesies:normSpesiesRekap(p.jenisTernak), jumlah:n, arsip:false});
   });
   return gabungMiripRekap(data);
 }
@@ -4342,19 +4343,30 @@ const labelTotalRekap = (n)=> n === 3 ? 'JUMLAH TOTAL 3 KECAMATAN' : 'JUMLAH TOT
 function modelRekapPengobatan(tahun, mode){
   const mentah = kumpulPengobatanRekap(tahun);
   const agg = new Map();
-  mentah.forEach(d=>{ const k = d.kec+'|'+d.penyakit+'|'+d.spesies; const a = agg.get(k) || {kec:d.kec, penyakit:d.penyakit, spesies:d.spesies, jumlah:0}; a.jumlah += d.jumlah; agg.set(k, a); });
+  const gam = mode === 'gam';
+  mentah.forEach(d=>{ const g = gam ? d.gampong : ''; const k = d.kec+'|'+g+'|'+d.penyakit+'|'+d.spesies; const a = agg.get(k) || {kec:d.kec, gampong:g, penyakit:d.penyakit, spesies:d.spesies, jumlah:0}; a.jumlah += d.jumlah; agg.set(k, a); });
   const data = [...agg.values()];
-  const kepala = ['No','Kecamatan','Jenis Penyakit','Spesies','Jumlah'];
+  const kepala = gam ? ['No','Kecamatan','Gampong','Jenis Penyakit','Spesies','Jumlah'] : ['No','Kecamatan','Jenis Penyakit','Spesies','Jumlah'];
   const baris = []; let no = 0, grand = 0;
   const kecs = [...new Set(data.map(d=>d.kec))].sort(urutKecRekap);
   const tambahPenyakit = (kelompok, kec)=>{
     const tot = {}; kelompok.forEach(d=> tot[d.penyakit] = (tot[d.penyakit]||0) + d.jumlah);
     Object.keys(tot).sort((a,b)=> tot[b]-tot[a] || a.localeCompare(b,'id')).forEach(p=>{
       const sp = kelompok.filter(d=>d.penyakit===p).sort((a,b)=> (mode==='gab' ? urutKecRekap(a.kec,b.kec) : 0) || b.jumlah-a.jumlah || urutSpRekap(a.spesies,b.spesies));
-      sp.forEach((d,i)=>{ no++; baris.push({tipe:'data', no, kec:d.kec, penyakit:p, tampil: i===0 ? p : '', spesies:d.spesies, jumlah:d.jumlah}); });
+      sp.forEach((d,i)=>{ no++; baris.push({tipe:'data', no, kec:d.kec, gampong:d.gampong, penyakit:p, tampil: i===0 ? p : '', spesies:d.spesies, jumlah:d.jumlah}); });
     });
   };
-  if(mode === 'gab'){
+  if(gam){
+    kecs.forEach(kec=>{
+      const sub = data.filter(d=>d.kec===kec); let jk = 0;
+      [...new Set(sub.map(d=>d.gampong))].sort((a,b)=> a.localeCompare(b,'id')).forEach(g=>{
+        const kel = sub.filter(d=>d.gampong===g); tambahPenyakit(kel, kec);
+        const jg = kel.reduce((a,d)=>a+d.jumlah,0); jk += jg;
+        baris.push({tipe:'subg', label:'Jumlah '+g, jumlah:jg});
+      });
+      grand += jk; baris.push({tipe:'sub', label:'JUMLAH '+kec.toUpperCase(), jumlah:jk});
+    });
+  }else if(mode === 'gab'){
     tambahPenyakit(data, null); grand = data.reduce((a,d)=>a+d.jumlah,0);
   }else{
     kecs.forEach(kec=>{
@@ -4365,7 +4377,7 @@ function modelRekapPengobatan(tahun, mode){
   }
   baris.push({tipe:'total', label:labelTotalRekap(kecs.length), jumlah:grand});
   const jmlArsip = mentah.filter(d=>d.arsip).reduce((a,d)=>a+d.jumlah,0);
-  return {jenis:'pengobatan', kepala, baris, grand, jmlArsip, jmlApp: grand - jmlArsip, kolSpan:4,
+  return {jenis:'pengobatan', gam, kepala, baris, grand, jmlArsip, jmlApp: grand - jmlArsip, kolSpan: kepala.length-1,
     judul:`REKAPITULASI TAHUNAN KEGIATAN PELAYANAN PENGOBATAN HEWAN TAHUN ${tahun}`, kosong: !mentah.length};
 }
 // Vaksinasi: No | Kecamatan | Gampong | Jenis Hewan | Jenis Vaksinasi | Jumlah  (+ jumlah per kecamatan dan total)
@@ -4400,13 +4412,13 @@ function sel_selPeriode(tahun, arr){
   return tgl && b.length > 1 ? `${NAMA_BULAN_REKAP[b[0]-1]}–${NAMA_BULAN_REKAP[b[b.length-1]-1]}` : b.map(x=>NAMA_BULAN_REKAP[x-1]).join(', ');
 }
 function sel_selCells(m, r){
-  if(m.jenis === 'pengobatan') return [r.no, r.kec, r.tampil, r.spesies, r.jumlah];
+  if(m.jenis === 'pengobatan') return m.gam ? [r.no, r.kec, r.gampong, r.tampil, r.spesies, r.jumlah] : [r.no, r.kec, r.tampil, r.spesies, r.jumlah];
   return [r.no, r.kec, r.gampong, r.hewan, r.vaksin, r.jumlah];
 }
 function htmlBarisRekap(m, gaya){
   return m.baris.map(r=>{
     if(r.tipe === 'data') return '<tr>' + sel_selCells(m, r).map(v=>`<td>${escapeHtml(v)}</td>`).join('') + '</tr>';
-    const bg = r.tipe === 'total' ? 'background:#D6E0C8;font-weight:800;' : 'background:#EDF2E4;font-weight:700;';
+    const bg = r.tipe === 'total' ? 'background:#D6E0C8;font-weight:800;' : (r.tipe === 'subg' ? 'background:#F6F8F1;font-weight:600;' : 'background:#EDF2E4;font-weight:700;');
     return `<tr style="${bg}"><td colspan="${m.kolSpan}" style="text-align:right;">${escapeHtml(r.label)}</td><td>${r.jumlah}</td></tr>`;
   });
 }
@@ -4431,6 +4443,12 @@ function bangunPilihanTahunRekap(){
   const per = sel_selPeriode(2026, REKAP_ARSIP_PENGOBATAN);
   sel('rt-sumber').textContent = `Pengobatan: ${per} 2026 dari arsip rekap manual. Vaksinasi: ${sel_selPeriode(2026, REKAP_ARSIP_VAKSINASI)} 2026 dari arsip. Bulan lainnya dihitung otomatis dari data aplikasi, tanpa hitung ganda (bulan yang sudah ada di aplikasi tidak diambil dari arsip). Penyakit diurutkan dari yang paling banyak.`;
 }
+// Tahun berjalan: periode sampai bulan ini; tahun lampau: Januari – Desember
+function periodeRekapTeks(tahun){
+  const now = new Date();
+  if(tahun === now.getFullYear() && now.getMonth() < 11) return `Januari – ${NAMA_BULAN_REKAP[now.getMonth()]} ${tahun}`;
+  return `Januari – Desember ${tahun}`;
+}
 function cetakRekapTahunan(){
   const m = modelRekapTerpilih(); if(m.kosong){ showToast('Tidak ada data untuk dicetak', true); return; }
   const tahun = sel('rt-tahun').value;
@@ -4444,7 +4462,7 @@ function cetakRekapTahunan(){
   if(!area){ area = document.createElement('div'); area.id = 'cetak-filter-area'; document.body.appendChild(area); }
   area.innerHTML = `${kop}
     <h3 style="text-align:center; margin:14px 0 4px; font-size:14px;">${m.judul}</h3>
-    <p class="cf-ket" style="text-align:center;">Periode: Januari – Desember ${tahun}</p>
+    <p class="cf-ket" style="text-align:center;">Periode: ${periodeRekapTeks(Number(tahun))}</p>
     <table><thead><tr>${m.kepala.map(k=>`<th>${k}</th>`).join('')}</tr></thead>
     <tbody>${baris.join('')}</tbody><tbody class="cf-ekor">${ekor.join('')}${ttd}</tbody></table>`;
   document.body.classList.add('print-filter');
@@ -4456,7 +4474,7 @@ function excelRekapTahunan(){
   const buat = (m, nama)=>{
     const rows = m.baris.map(r=>{
       const o = {};
-      if(r.tipe === 'data'){ const c = m.jenis === 'pengobatan' ? [r.no, r.kec, r.penyakit, r.spesies, r.jumlah] : sel_selCells(m, r); m.kepala.forEach((k,i)=> o[k] = c[i]); }
+      if(r.tipe === 'data'){ const c = m.jenis === 'pengobatan' ? (m.gam ? [r.no, r.kec, r.gampong, r.penyakit, r.spesies, r.jumlah] : [r.no, r.kec, r.penyakit, r.spesies, r.jumlah]) : sel_selCells(m, r); m.kepala.forEach((k,i)=> o[k] = c[i]); }
       else { m.kepala.forEach(k=> o[k] = ''); o[m.kepala[1]] = r.label; o['Jumlah'] = r.jumlah; }
       return o;
     });
