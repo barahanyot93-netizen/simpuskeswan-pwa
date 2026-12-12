@@ -139,6 +139,12 @@
   .user-chip .u-info span{font-size:11px; color:#A9B5A2;}
   .logout-link{margin-top:10px; font-size:12.5px; color:#DCA895; cursor:pointer; display:inline-block;}
   .logout-link:hover{text-decoration:underline;}
+  /* Ganti sandi di bagian atas (di bawah nama aplikasi), jauh dari tombol Keluar */
+  .ganti-sandi-top{margin:0 14px 12px; padding:9px 12px; border:1px solid rgba(255,255,255,.2); border-radius:9px; font-size:13px; color:#C4CDBD; cursor:pointer; display:flex; align-items:center; gap:8px;}
+  .ganti-sandi-top:hover{background:rgba(255,255,255,.08); color:#fff;}
+  /* Tombol Keluar akun: huruf besar, area sentuh lebar, tetap di bagian bawah */
+  #btn-logout{display:block; margin-top:14px; padding:12px 14px; font-size:16px; font-weight:700; text-align:center; border:1.5px solid rgba(220,168,149,.55); border-radius:10px; text-decoration:none;}
+  #btn-logout:hover{background:rgba(220,168,149,.15); text-decoration:none;}
 
   .main{flex:1; margin-left:250px; display:flex; flex-direction:column; min-height:100vh;}
   .topbar{
@@ -519,6 +525,7 @@
           <span>UPTD Puskeswan Wilayah II<br>Dinas Perkebunan dan Peternakan<br>Kabupaten Aceh Barat</span>
         </div>
       </div>
+      <div class="ganti-sandi-top" id="btn-ganti-sandi"><span>🔑</span> Ganti kata sandi</div>
       <ul class="nav-list">
         <li class="nav-item active" data-page="dashboard"><span class="ic">🏠</span> Dashboard</li>
         <li class="nav-item" data-page="pelayanan"><span class="ic">💉</span> Pelayanan</li>
@@ -546,7 +553,6 @@
           </div>
         </div>
         <span class="logout-link" id="btn-logout">Keluar akun →</span>
-        <span class="logout-link" id="btn-ganti-sandi" style="display:block; color:#C4CDBD; margin-top:6px;">🔑 Ganti kata sandi</span>
       </div>
     </aside>
 
@@ -1153,6 +1159,7 @@
               <div class="flt-item" style="flex:0 0 auto;"><label>&nbsp;</label><button class="btn btn-accent btn-sm" id="rt-excel">📊 Excel</button></div>
               <div class="flt-info" id="rt-info"></div>
             </div>
+            <div id="rt-grafik" style="margin:0 0 16px;"></div>
             <div class="table-wrap"><table id="rt-tabel"><thead id="rt-head"></thead><tbody id="rt-body"><tr><td class="empty-row">Pilih tahun lalu tekan Tampilkan</td></tr></tbody></table></div>
           </div>
         </div>
@@ -1669,7 +1676,7 @@ function perbaruiStatusKoneksi(){
 window.addEventListener('online', perbaruiStatusKoneksi);
 window.addEventListener('offline', perbaruiStatusKoneksi);
 perbaruiStatusKoneksi();
-document.getElementById('btn-logout').addEventListener('click', ()=> auth.signOut());
+document.getElementById('btn-logout').addEventListener('click', ()=>{ if(confirm('Keluar dari akun sekarang?')) auth.signOut(); });
 
 // Dipanggil saat akun baru login dan belum punya dokumen di koleksi "petugas".
 // Satu-satunya jalan profil bisa terbentuk adalah kalau Admin SUDAH mendaftarkan
@@ -4290,7 +4297,7 @@ const NAMA_BULAN_REKAP = ['Januari','Februari','Maret','April','Mei','Juni','Jul
 function kumpulPengobatanRekap(tahun){
   const data = []; const ada = bulanArsip(REKAP_ARSIP_PENGOBATAN, tahun);
   REKAP_ARSIP_PENGOBATAN.filter(r=>r[0]===tahun).forEach(r=>{
-    Object.entries(r[5]).forEach(([sp,n])=> data.push({kec:r[2], gampong:resmiGampong(r[2], r[3]) || r[3] || '(Tanpa Gampong)', penyakit:normPenyakitRekap(r[4]), spesies:normSpesiesRekap(sp), jumlah:n, arsip:true}));
+    Object.entries(r[5]).forEach(([sp,n])=> data.push({kec:r[2], gampong:resmiGampong(r[2], r[3]) || r[3] || '(Tanpa Gampong)', penyakit:normPenyakitRekap(r[4]), spesies:normSpesiesRekap(sp), jumlah:n, bulan:r[1], arsip:true}));
   });
   pelayananCache.forEach(p=>{
     if(p.jenisLayanan === 'Pemeriksaan Kesehatan') return;
@@ -4298,7 +4305,7 @@ function kumpulPengobatanRekap(tahun){
     if(dt.getFullYear() !== tahun || ada.has(dt.getMonth()+1)) return;
     const n = Number(p.jumlahTernak)||0; if(n <= 0) return;
     const al = alamatRec(p), kc = al.kec === '-' ? '(Tanpa Kecamatan)' : al.kec;
-    data.push({kec:kc, gampong:resmiGampong(kc, al.desa) || (al.desa && al.desa !== '-' ? al.desa : '(Tanpa Gampong)'), penyakit:normPenyakitRekap(p.jenisPenyakit || p.jenisLayanan), spesies:normSpesiesRekap(p.jenisTernak), jumlah:n, arsip:false});
+    data.push({kec:kc, gampong:resmiGampong(kc, al.desa) || (al.desa && al.desa !== '-' ? al.desa : '(Tanpa Gampong)'), penyakit:normPenyakitRekap(p.jenisPenyakit || p.jenisLayanan), spesies:normSpesiesRekap(p.jenisTernak), jumlah:n, bulan:dt.getMonth()+1, arsip:false});
   });
   return gabungMiripRekap(data);
 }
@@ -4327,13 +4334,13 @@ function gabungMiripRekap(data){
 }
 function kumpulVaksinasiRekap(tahun){
   const data = []; const ada = bulanArsip(REKAP_ARSIP_VAKSINASI, tahun);
-  REKAP_ARSIP_VAKSINASI.filter(r=>r[0]===tahun).forEach(r=> data.push({kec:r[2], gampong:r[3], hewan:normSpesiesRekap(r[4]), vaksin:(r[5]||'').toString().toUpperCase(), jumlah:r[6], arsip:true}));
+  REKAP_ARSIP_VAKSINASI.filter(r=>r[0]===tahun).forEach(r=> data.push({kec:r[2], gampong:r[3], hewan:normSpesiesRekap(r[4]), vaksin:(r[5]||'').toString().toUpperCase(), jumlah:r[6], bulan:r[1], arsip:true}));
   vaksinasiCache.forEach(v=>{
     const dt = tglRekap(v.tanggal);
     if(dt.getFullYear() !== tahun || ada.has(dt.getMonth()+1)) return;
     const n = Number(v.jumlahTernak)||0; if(n <= 0) return;
     const a = alamatRec(v);
-    data.push({kec: a.kec === '-' ? '(Tanpa Kecamatan)' : a.kec, gampong: a.desa, hewan:normSpesiesRekap(v.jenisHewan), vaksin:(v.jenisVaksin||'Lainnya').toString().toUpperCase(), jumlah:n, arsip:false});
+    data.push({kec: a.kec === '-' ? '(Tanpa Kecamatan)' : a.kec, gampong: a.desa, hewan:normSpesiesRekap(v.jenisHewan), vaksin:(v.jenisVaksin||'Lainnya').toString().toUpperCase(), jumlah:n, bulan:dt.getMonth()+1, arsip:false});
   });
   return data;
 }
@@ -4422,6 +4429,26 @@ function htmlBarisRekap(m, gaya){
     return `<tr style="${bg}"><td colspan="${m.kolSpan}" style="text-align:right;">${escapeHtml(r.label)}</td><td>${r.jumlah}</td></tr>`;
   });
 }
+// Grafik batang sederhana (tanpa pustaka luar): jumlah per bulan dan peringkat penyakit / jenis vaksin
+function grafikRekap(tahun, jenis, kosong){
+  const box = sel('rt-grafik'); if(!box) return;
+  if(kosong){ box.innerHTML = ''; return; }
+  const mentah = jenis === 'vaksinasi' ? kumpulVaksinasiRekap(tahun) : kumpulPengobatanRekap(tahun);
+  const now = new Date(), sampai = tahun === now.getFullYear() ? now.getMonth()+1 : 12;
+  const bln = Array(12).fill(0); mentah.forEach(d=>{ bln[d.bulan-1] += d.jumlah; });
+  const maxB = Math.max(1, ...bln.slice(0, sampai));
+  const kolom = bln.slice(0, sampai).map((v,i)=>`<div style="flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%;"><span style="font-size:10.5px; color:var(--text-muted); margin-bottom:2px;">${v||''}</span><div style="width:70%; max-width:34px; height:${Math.round(v/maxB*100)}%; min-height:${v?2:0}px; background:var(--primary); border-radius:4px 4px 0 0;"></div><span style="font-size:10.5px; color:var(--text-muted); margin-top:4px;">${NAMA_BULAN_REKAP[i].slice(0,3)}</span></div>`).join('');
+  const kelompok = {}; mentah.forEach(d=>{ const k = jenis === 'vaksinasi' ? d.vaksin : d.penyakit; kelompok[k] = (kelompok[k]||0) + d.jumlah; });
+  const urut = Object.entries(kelompok).sort((a,b)=> b[1]-a[1] || a[0].localeCompare(b[0],'id')).slice(0, 10);
+  const maxK = Math.max(1, ...urut.map(x=>x[1])), total = Object.values(kelompok).reduce((a,b)=>a+b,0);
+  const baris = urut.map(([k,v])=>`<div style="display:flex; align-items:center; gap:8px; margin:5px 0; font-size:12.5px;"><div style="flex:0 0 38%; min-width:0; overflow-wrap:anywhere;">${escapeHtml(k)}</div><div style="flex:1; background:var(--primary-light); border-radius:4px; height:16px;"><div style="width:${Math.round(v/maxK*100)}%; height:100%; background:var(--accent); border-radius:4px;"></div></div><div style="flex:0 0 74px; text-align:right; font-variant-numeric:tabular-nums;">${v.toLocaleString('id-ID')} <span style="color:var(--text-muted);">(${Math.round(v/total*100)}%)</span></div></div>`).join('');
+  const judul1 = jenis === 'vaksinasi' ? 'Jumlah hewan divaksin per bulan' : 'Jumlah ekor diobati per bulan';
+  const judul2 = jenis === 'vaksinasi' ? 'Jenis vaksin' : '10 penyakit terbanyak';
+  const kartu = 'background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px;';
+  box.innerHTML = `<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px;">
+    <div style="${kartu}"><div style="font-weight:700; font-size:13px; margin-bottom:8px;">${judul1}</div><div style="display:flex; align-items:flex-end; gap:3px; height:150px;">${kolom}</div></div>
+    <div style="${kartu}"><div style="font-weight:700; font-size:13px; margin-bottom:6px;">${judul2}</div>${baris}</div></div>`;
+}
 async function renderRekapTahunan(){
   const tahun = Number(sel('rt-tahun').value);
   try{ await pastikanDataDari(new Date(tahun,0,1)); }catch(e){ return; }
@@ -4435,6 +4462,7 @@ async function renderRekapTahunan(){
   if(per) info += ` · data arsip rekap manual (${per} ${tahun}): ${m.jmlArsip.toLocaleString('id-ID')} · dari aplikasi: ${m.jmlApp.toLocaleString('id-ID')}`;
   
   sel('rt-info').innerHTML = info;
+  grafikRekap(tahun, m.jenis, m.kosong);
 }
 function bangunPilihanTahunRekap(){
   const s = sel('rt-tahun'); if(!s || s.options.length) return;
