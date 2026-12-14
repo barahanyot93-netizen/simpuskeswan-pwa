@@ -1259,6 +1259,15 @@
             <div id="hasil-perbaiki-kepemilikan" style="margin-top:12px; font-size:12.5px; line-height:1.6;"></div>
           </div>
 
+          <div class="panel" style="max-width:520px;" id="panel-perbaiki-kecamatan">
+            <h3>Perbaiki Kecamatan Gampong</h3>
+            <p style="font-size:12.5px; color:var(--text-muted); margin:0 0 14px;">
+              Mencari data Pelayanan, Vaksinasi, dan Pemilik yang Gampong-nya milik kecamatan lain (misalnya Leubok Pasi Ara tercatat di Arongan Lambalek, padahal di Woyla Barat). Alat ini <b>hanya menampilkan daftar dulu</b>. Data baru berubah setelah Bapak menekan tombol Terapkan. Hanya Gampong dengan nama yang unik di satu kecamatan yang diperiksa.
+            </p>
+            <button class="btn btn-accent btn-sm" id="btn-periksa-kecamatan">🔍 Periksa Data</button>
+            <div id="hasil-perbaiki-kecamatan" style="margin-top:12px; font-size:12.5px; line-height:1.6;"></div>
+          </div>
+
           <div class="panel" style="max-width:520px;" id="panel-populasi">
             <h3>Data Populasi Ternak</h3>
             <p style="font-size:12.5px; color:var(--text-muted); margin:0 0 14px;">
@@ -1490,6 +1499,8 @@ function terapkanBatasanRole(){
   if(panelBackup) panelBackup.style.display = isAdminUser ? 'block' : 'none';
   const panelPerbaiki = document.getElementById('panel-perbaiki-kepemilikan');
   if(panelPerbaiki) panelPerbaiki.style.display = isAdminUser ? 'block' : 'none';
+  const panelPerbaikiKec = document.getElementById('panel-perbaiki-kecamatan');
+  if(panelPerbaikiKec) panelPerbaikiKec.style.display = isAdminUser ? 'block' : 'none';
   const panelPerbaikiPeternak = document.getElementById('panel-perbaiki-peternak');
   if(panelPerbaikiPeternak) panelPerbaikiPeternak.style.display = isAdminUser ? 'block' : 'none';
   const panelGabungAkun = document.getElementById('panel-gabung-akun');
@@ -5976,6 +5987,61 @@ sel('vr-cari')?.addEventListener('input', ()=> renderVaksinasiRinci(true));
 sel('vr-lagi')?.addEventListener('click', ()=>{ vrTampil += VR_HALAMAN; renderVaksinasiRinci(false); });
 sel('vr-cetak')?.addEventListener('click', cetakVaksinasiRinci);
 sel('vr-excel')?.addEventListener('click', excelVaksinasiRinci);
+
+/* =========================================================
+   PERBAIKI KECAMATAN GAMPONG (khusus Admin): lihat daftar dulu, ubah setelah konfirmasi
+========================================================= */
+let kandidatKecamatan = [];
+function cariKandidatKecamatan(){
+  // Pencocokan ketat terhadap daftar resmi (nama persis atau alias), tanpa tebakan ejaan mirip
+  const cocokKetat = (k, desa)=>{ const nd = normTeks(desa); return (GAMPONG_ALIAS[k]||{})[nd] || (GAMPONG_RESMI[k]||[]).find(g=> normTeks(g) === nd) || ''; };
+  const hasil = [];
+  const periksa = (koleksi, daftar)=>{
+    daftar.forEach(d=>{
+      const kec = (d.kecamatan||'').trim(), desa = (d.desa||'').trim();
+      if(!kec || !desa) return;
+      const cocok = [];
+      KECAMATAN_DIIZINKAN.forEach(k=>{ const g = cocokKetat(k, desa); if(g) cocok.push({kec:k, gampong:g}); });
+      if(cocok.length !== 1) return;          // tidak ketemu, atau nama ada di lebih dari satu kecamatan: lewati
+      const t = cocok[0];
+      if(t.kec === kec) return;
+      hasil.push({koleksi, id:d.id, dari:kec, ke:t.kec, gampong:t.gampong, desaLama:desa, nama:d.namaPeternak || d.nama || '-'});
+    });
+  };
+  periksa('pelayanan', pelayananSemua); periksa('vaksinasi', vaksinasiCache); periksa('peternak', peternakCache);
+  return hasil;
+}
+document.getElementById('btn-periksa-kecamatan')?.addEventListener('click', ()=>{
+  const box = document.getElementById('hasil-perbaiki-kecamatan');
+  kandidatKecamatan = cariKandidatKecamatan();
+  if(!kandidatKecamatan.length){ box.innerHTML = '<span style="color:var(--primary);">✅ Tidak ada data yang kecamatannya perlu diperbaiki.</span>'; return; }
+  const grup = {};
+  kandidatKecamatan.forEach(k=>{ const key = `${k.gampong}|${k.dari}|${k.ke}`; const g = grup[key] || (grup[key] = {gampong:k.gampong, dari:k.dari, ke:k.ke, pelayanan:0, vaksinasi:0, peternak:0}); g[k.koleksi]++; });
+  const baris = Object.values(grup).map(g=>`<tr><td>${escapeHtml(g.gampong)}</td><td>${escapeHtml(g.dari)} → <b>${escapeHtml(g.ke)}</b></td><td>${g.pelayanan}</td><td>${g.vaksinasi}</td><td>${g.peternak}</td></tr>`).join('');
+  box.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Gampong</th><th>Perubahan Kecamatan</th><th>Pelayanan</th><th>Vaksinasi</th><th>Pemilik</th></tr></thead><tbody>${baris}</tbody></table></div>
+    <p style="margin:8px 0;">Total <b>${kandidatKecamatan.length}</b> data akan diubah. Hanya bagian kecamatan (dan ejaan Gampong) yang diganti. Data lain tidak disentuh. Data yang belum termuat di layar (lebih lama dari 24 bulan) tidak ikut diperiksa.</p>
+    <button class="btn btn-primary btn-sm" id="btn-terapkan-kecamatan" style="width:auto;">✔ Terapkan Perbaikan</button>`;
+  document.getElementById('btn-terapkan-kecamatan').addEventListener('click', terapkanKecamatan);
+});
+async function terapkanKecamatan(){
+  if(!kandidatKecamatan.length) return;
+  if(!confirm(`Ubah kecamatan pada ${kandidatKecamatan.length} data sekarang?`)) return;
+  const btn = document.getElementById('btn-terapkan-kecamatan'), box = document.getElementById('hasil-perbaiki-kecamatan');
+  btn.disabled = true; btn.textContent = 'Memproses...';
+  try{
+    let selesai = 0; const per = {pelayanan:0, vaksinasi:0, peternak:0};
+    for(let i = 0; i < kandidatKecamatan.length; i += 400){
+      const batch = db.batch();
+      kandidatKecamatan.slice(i, i+400).forEach(k=>{ batch.update(db.collection(k.koleksi).doc(k.id), {kecamatan:k.ke, desa:k.gampong}); per[k.koleksi]++; });
+      await batch.commit(); selesai = Math.min(i+400, kandidatKecamatan.length);
+    }
+    await catatAudit('ubah', 'pelayanan', '-', `Perbaikan massal kecamatan Gampong: ${per.pelayanan} pelayanan, ${per.vaksinasi} vaksinasi, ${per.peternak} pemilik`);
+    kandidatKecamatan = [];
+    box.innerHTML = `<span style="color:var(--primary);">✅ Selesai. ${per.pelayanan} data Pelayanan, ${per.vaksinasi} data Vaksinasi, dan ${per.peternak} data Pemilik diperbaiki.</span>`;
+  }catch(err){
+    box.innerHTML = `<span style="color:#B3261E;">Gagal: ${escapeHtml(err.message)}. Sebagian data mungkin sudah berubah. Tekan Periksa Data lagi untuk melihat sisanya.</span>`;
+  }
+}
 
 /* ---------- Cetak / PDF / Excel hasil filter ---------- */
 const hasilFilterTerakhir = {};
