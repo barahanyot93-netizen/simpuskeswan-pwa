@@ -473,6 +473,43 @@
   .ttd-cell{border:none !important; background:#fff !important; padding:0 !important; white-space:normal !important;}
   tbody.ttd-tbody tr:hover{background:#fff !important;}
   .g-rinci{display:inline-block; margin-top:3px; font-size:12.5px; color:var(--text);}
+
+  /* ---------- Tampilan HP ala aplikasi Android (layar <= 880px); laptop tidak berubah ---------- */
+  .main{min-width:0;}
+  .bottom-nav, .brand-hero, .bh-uptd, .topbar-badge{display:none;}
+  @media (max-width:880px){
+    body{padding-bottom:84px;}
+    .topbar{background:var(--primary-dark); border-bottom:none; padding:12px 14px; gap:8px;}
+    .topbar h2{color:#fff; font-size:20px;}
+    .topbar .topbar-sub{color:rgba(255,255,255,.78); font-size:12px; max-width:34vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+    .topbar > div:first-child{min-width:0; gap:8px !important;}
+    .topbar h2{white-space:nowrap;}
+    #menu-toggle{color:#fff; font-size:28px; padding:4px 8px;}
+    .topbar-kanan{display:flex; align-items:center; gap:8px;}
+    .topbar-badge{display:inline-block; background:#F4F1EA; color:var(--primary-dark); border-radius:10px; padding:7px 10px; font-size:12px; font-weight:600; white-space:nowrap;}
+    .content{padding:16px 14px 96px;}
+    .dash-title-lama{display:none;}
+    .brand-hero{display:flex; align-items:center; justify-content:center; gap:10px; margin:2px 0 6px;}
+    .brand-hero img{object-fit:contain; flex:none;}
+    #bh-logo1{width:54px; height:54px; border-radius:50%;}
+    #bh-logo2{width:44px; height:auto; max-height:54px;}
+    .bh-text{display:flex; flex-direction:column; min-width:0;}
+    .bh-text b{font-size:clamp(20px,6.4vw,30px); line-height:1.05; color:var(--primary); letter-spacing:.5px; border-bottom:2px solid var(--accent); padding-bottom:3px;}
+    .bh-text span{font-size:9.5px; letter-spacing:1px; color:var(--primary-dark); font-weight:600; margin-top:4px;}
+    .bh-text small{font-size:10px; color:var(--text-muted);}
+    .bh-sep{width:1.5px; align-self:stretch; background:var(--accent); opacity:.7; margin:4px 2px;}
+    .bh-uptd{display:block; text-align:center; font-weight:800; font-size:clamp(16px,5vw,21px); color:var(--primary-dark); margin:8px 0 16px;}
+    .stat-grid{grid-template-columns:1fr 1fr; gap:12px;}
+    .stat-card{border-radius:18px;}
+    .stat-num{font-size:30px;}
+    #toast{bottom:96px;}
+    .bottom-nav{display:flex; position:fixed; left:0; right:0; bottom:0; z-index:120; background:#fff; border-top:1px solid var(--border); padding:6px 4px calc(6px + env(safe-area-inset-bottom)); box-shadow:0 -4px 16px rgba(0,0,0,.08);}
+    .bn-item{flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; padding:3px 0; font:inherit; font-size:11.5px; color:var(--text-muted); background:none; border:none; cursor:pointer;}
+    .bn-item .bn-ic{font-size:21px; width:54px; height:30px; display:flex; align-items:center; justify-content:center; border-radius:15px; transition:background .15s;}
+    .bn-item.active{color:var(--primary-dark); font-weight:700;}
+    .bn-item.active .bn-ic{background:#E4EADB;}
+  }
+  @media print{ .bottom-nav, .brand-hero, .bh-uptd{display:none !important;} body{padding-bottom:0 !important;} }
 </style>
 </head>
 <body>
@@ -515,6 +552,13 @@
 
 <!-- APP -->
 <div id="app-screen">
+  <nav class="bottom-nav" id="bottom-nav" aria-label="Menu utama">
+    <button class="bn-item" data-page="dashboard"><span class="bn-ic">🏠</span>Beranda</button>
+    <button class="bn-item" data-page="pelayanan"><span class="bn-ic">💉</span>Pelayanan</button>
+    <button class="bn-item" data-page="vaksinasi"><span class="bn-ic">🦠</span>Vaksinasi</button>
+    <button class="bn-item" data-page="konsultasi"><span class="bn-ic">💬</span>Konsultasi</button>
+    <button class="bn-item" id="bn-menu"><span class="bn-ic">☰</span>Menu</button>
+  </nav>
   <div class="shell">
     <div id="sidebar-overlay"></div>
     <aside class="sidebar" id="sidebar">
@@ -567,6 +611,7 @@
           </div>
         </div>
         <div class="topbar-kanan">
+          <span class="topbar-badge">UPTD Wilayah II</span>
           <button id="btn-notif" title="Notifikasi aktivitas" aria-label="Notifikasi">🔔<span id="notif-badge">0</span></button>
           <div id="panel-notif">
             <div class="notif-head"><span>Notifikasi</span><span><button id="btn-notif-baca">Tandai dibaca</button> · <button id="btn-notif-bersih">Bersihkan</button></span></div>
@@ -579,7 +624,9 @@
 
         <!-- DASHBOARD -->
         <div class="page active" id="page-dashboard">
-          <div style="text-align:center; margin-bottom:20px;">
+          <div class="brand-hero"><img id="bh-logo1" alt="Logo SIMPUSKESWAN"><div class="bh-text"><b>SIMPUSKESWAN</b><span>DINAS PERKEBUNAN DAN PETERNAKAN</span><small>Kabupaten Aceh Barat</small></div><i class="bh-sep"></i><img id="bh-logo2" alt="Logo Aceh Barat"></div>
+          <div class="bh-uptd">UPTD PUSKESWAN WILAYAH II</div>
+          <div class="dash-title-lama" style="text-align:center; margin-bottom:20px;">
             <h2 style="margin:0; font-size:17px; color:var(--primary-dark); line-height:1.4;">UPTD PUSKESWAN WILAYAH II<br>DINAS PERKEBUNAN DAN PETERNAKAN<br>KABUPATEN ACEH BARAT</h2>
           </div>
           <div id="banner-backup" style="display:none; background:#FFF4D6; border:1.5px solid var(--accent); color:#6B4A0F; padding:10px 14px; border-radius:10px; margin-bottom:14px; font-size:13px;"></div>
@@ -4922,6 +4969,24 @@ sel('rt-tampil')?.addEventListener('click', renderRekapTahunan);
 sel('rt-cetak')?.addEventListener('click', ()=>{ renderRekapTahunan().then(cetakRekapTahunan); });
 sel('rt-excel')?.addEventListener('click', excelRekapTahunan);
 bangunPilihanTahunRekap();
+
+/* Bilah menu bawah (tampilan HP) + logo kepala beranda */
+(function(){
+  const bn = document.getElementById('bottom-nav'); if(!bn) return;
+  const l1 = document.querySelector('.sidebar-brand .logo-img'), l2 = document.querySelector('.laporan-kop img');
+  if(l1) document.getElementById('bh-logo1').src = l1.src;
+  if(l2) document.getElementById('bh-logo2').src = l2.src;
+  const tandai = ()=>{
+    const aktif = (document.querySelector('.page.active')?.id || '').replace('page-', '');
+    let ada = false;
+    bn.querySelectorAll('.bn-item[data-page]').forEach(b=>{ const on = b.dataset.page === aktif; b.classList.toggle('active', on); ada = ada || on; });
+    document.getElementById('bn-menu').classList.toggle('active', !ada);
+  };
+  bn.querySelectorAll('.bn-item[data-page]').forEach(b=> b.addEventListener('click', ()=>{ document.querySelector('.nav-item[data-page="' + b.dataset.page + '"]')?.click(); }));
+  document.getElementById('bn-menu').addEventListener('click', ()=> document.getElementById('menu-toggle').click());
+  new MutationObserver(tandai).observe(document.querySelector('.content'), {subtree:true, attributes:true, attributeFilter:['class']});
+  tandai();
+})();
 
 /* =========================================================
    VAKSINASI RINCI (ARSIP): rincian per hewan Feb, Apr, Mei 2026 (data iSIKHNAS)
