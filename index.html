@@ -2049,6 +2049,18 @@ const GAMPONG_RESMI = {
   'Bubon': ['Alue Bakong','Alue Lhok','Beurawang','Blang Sibeutong','Cot Keumuneng','Cot Lada','Gunong Panah','Kuala Pling','Kuta Padang','Layung','Liceh','Peulanteu SP','Rambong','Seumuleng','Seuneubok Trap','Suak Pangkat','Ulee Blang']
 };
 const STATUS_PELAYANAN = ['Sembuh','Masih Sakit','Mati','Potong Paksa','Selesai'];
+// Hewan berstatus "Masih Sakit" otomatis menjadi "Sembuh" setelah 8 hari sejak tanggal pengobatan
+// (tanggal + 8 hari). statusTampil() menjamin tampilan/laporan langsung benar; sembuhkanOtomatis()
+// (di bawah) menuliskan perubahan itu ke database saat aplikasi dibuka.
+const HARI_SEMBUH_OTOMATIS = 8;
+function statusTampil(p){
+  const asli = (p && (p.statusPelayanan || p.status)) || '';
+  if(asli !== 'Masih Sakit' || !p.tanggal) return asli;
+  const d = new Date(p.tanggal.toDate ? p.tanggal.toDate() : p.tanggal);
+  if(isNaN(d)) return asli;
+  const t0 = new Date(d.getFullYear(), d.getMonth(), d.getDate() + HARI_SEMBUH_OTOMATIS);
+  return new Date() >= t0 ? 'Sembuh' : asli;
+}
 const JENIS_KONSULTASI = ['Konsultasi kesehatan ternak','Konsultasi gejala penyakit','Konsultasi vaksinasi','Konsultasi reproduksi','Konsultasi pakan dan pemeliharaan'];
 const JENIS_VAKSIN = ['PMK','LSD','SE','BRUCELLOSIS','ND','AI','RABIES'];
 
@@ -2715,7 +2727,46 @@ function initPelayananListener(){
     pelayananBaru = [];
     snap.forEach(d=> pelayananBaru.push({id:d.id, ...d.data()}));
     susunPelayanan();
+    if(!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) sembuhkanOtomatis(pelayananCache);
   }, err=> showToast('Gagal memuat data pelayanan: '+err.message, true));
+}
+// Menulis status "Sembuh" ke database untuk kasus "Masih Sakit" yang sudah lewat 8 hari.
+// Admin / petugas akses Stok: semua data; petugas biasa: hanya data buatannya sendiri
+// (sesuai aturan database). Peninjau tidak menulis apa pun.
+const sembuhOtoSedang = new Set();
+async function sembuhkanOtomatis(daftar, dbx){
+  dbx = dbx || db;
+  try{
+    if(!currentUser || isPeninjauUser) return;
+    const semua = isAdminUser || bolehAksesStok;
+    const target = (daftar||[]).filter(p=>{
+      if(!p || !p.id || sembuhOtoSedang.has(p.id)) return false;
+      if(!(semua || p.createdBy === currentUser.uid)) return false;
+      const asli = p.status || p.statusPelayanan || '';
+      return asli === 'Masih Sakit' && statusTampil(p) === 'Sembuh';
+    });
+    if(!target.length) return;
+    target.forEach(p=> sembuhOtoSedang.add(p.id));
+    for(let i=0; i<target.length; i+=400){
+      const batch = dbx.batch();
+      target.slice(i, i+400).forEach(p=>{
+        const f = {}; f[p.status ? 'status' : 'statusPelayanan'] = 'Sembuh'; f.sembuhOtomatis = true;
+        batch.update(dbx.collection('pelayanan').doc(p.id), f);
+      });
+      await batch.commit();
+    }
+    try{
+      await dbx.collection('audit_log').add({
+        waktu: firebase.firestore.FieldValue.serverTimestamp(), uid: currentUser.uid,
+        nama: currentProfile?.nama || currentUser.email || '-', email: currentUser.email || '-',
+        aksi: 'ubah', koleksi: 'pelayanan', docId: '-',
+        ringkasan: `Otomatis: ${target.length} kasus "Masih Sakit" diubah menjadi "Sembuh" (lewat ${HARI_SEMBUH_OTOMATIS} hari)`
+      });
+    }catch(e){}
+    showToast(`${target.length} data pengobatan otomatis diubah menjadi Sembuh (lewat ${HARI_SEMBUH_OTOMATIS} hari)`);
+  }catch(err){
+    console.warn('Perubahan status otomatis gagal:', err.code || err.message);
+  }
 }
 function susunPelayanan(){
   {
@@ -2738,12 +2789,51 @@ function susunPelayanan(){
 const bolehUbahPelayanan = (p)=> isAdminUser || bolehAksesStok || p.createdBy === currentUser.uid;
 function tombolAksiHtml(p, fnEdit){
   return bolehUbahPelayanan(p) ? `<div class="row-actions">
+        ${fnEdit==='editPelayanan' && !p.namaKegiatan ? `<button class="icon-btn" onclick="ubahStatusKasus('${p.id}')" title="Perbarui status kasus (mati / potong paksa / sembuh)">🩺</button>` : ''}
         <button class="icon-btn" onclick="${fnEdit}('${p.id}')" title="Ubah">✏️</button>
         <button class="icon-btn del" onclick="deletePelayanan('${p.id}')" title="Hapus">🗑️</button>
       </div>` : '';
 }
 const tagPhmsCatatan = (p)=> (p.statusPHMS==='Suspect' || p.statusPHMS==='Tertular')
   ? `<br>${tagStatusPHMS(p.statusPHMS)} <span class="sub-text">${escapeHtml(p.penyakitPHMS||'')}</span>` : '';
+// Lencana status kasus (Sembuh / Masih Sakit / Mati / Potong Paksa) pada daftar Pelayanan
+function statusKasusHtml(p){
+  const st = statusTampil(p); if(!st) return '';
+  const warna = st==='Sembuh' ? '#2e7d32' : st==='Masih Sakit' ? '#b26a00' : (st==='Mati' || st==='Potong Paksa') ? '#c62828' : '#555';
+  const info = [p.tanggalStatus ? fmtDate(p.tanggalStatus) : '', p.jumlahStatus ? `${p.jumlahStatus} ekor` : ''].filter(Boolean).join(' • ');
+  return `<br><span class="sub-text" style="font-weight:600; color:${warna};">Status: ${escapeHtml(st)}</span>${info ? ` <span class="sub-text">(${escapeHtml(info)})</span>` : ''}`;
+}
+// Perbarui status kasus setelah pengobatan (mis. pemilik melapor hewan mati / dipotong paksa)
+window.ubahStatusKasus = function(id){
+  const p = pelayananCache.find(x=>x.id===id); if(!p) return;
+  const sekarang = statusTampil(p) || '-';
+  openModal('Perbarui Status Kasus', `
+    <div class="form-stack">
+      <div class="hint">${escapeHtml(p.namaPeternak||'-')} — ${escapeHtml(p.jenisTernak||'-')} (${escapeHtml(String(p.jumlahTernak||0))} ekor), ${escapeHtml(p.jenisPenyakit||'-')}<br>Tanggal pengobatan: ${fmtDate(p.tanggal)} · Status sekarang: <b>${escapeHtml(sekarang)}</b></div>
+      <div class="field"><label>Status Baru <span class="req">*</span></label>
+        <select id="f-stbaru"><option value="">Pilih...</option><option>Sembuh</option><option>Mati</option><option>Potong Paksa</option></select></div>
+      <div class="field"><label>Tanggal Kejadian (sesuai laporan pemilik) <span class="req">*</span></label>
+        <input type="date" id="f-sttgl" value="${tglInputValue()}"></div>
+      <div class="field"><label>Jumlah Ekor Terdampak (boleh dikosongkan)</label>
+        <input type="number" id="f-stjml" min="1" max="${Number(p.jumlahTernak)||''}" placeholder="mis. 1"></div>
+      <div class="field"><label>Keterangan (boleh dikosongkan)</label>
+        <input type="text" id="f-stcat" maxlength="200" placeholder="mis. dilaporkan pemilik lewat telepon"></div>
+    </div>`, async ()=>{
+    const st = gv('f-stbaru'); if(!st) throw new FieldError('f-stbaru','Pilih status baru');
+    const tgl = gv('f-sttgl'); if(!tgl) throw new FieldError('f-sttgl','Isi tanggal kejadian');
+    const tp = tglInputValue(p.tanggal);
+    if(tgl < tp) throw new FieldError('f-sttgl','Tanggal kejadian tidak boleh sebelum tanggal pengobatan');
+    if(tgl > tglInputValue()) throw new FieldError('f-sttgl','Tanggal kejadian tidak boleh di masa depan');
+    const jml = gv('f-stjml'); const n = jml ? Math.floor(Number(jml)) : 0;
+    if(jml && (n < 1 || (p.jumlahTernak && n > Number(p.jumlahTernak)))) throw new FieldError('f-stjml',`Jumlah ekor terdampak harus 1 sampai ${p.jumlahTernak}`);
+    const f = { status: st, tanggalStatus: tgl, statusManual: true, sembuhOtomatis: firebase.firestore.FieldValue.delete(),
+      jumlahStatus: n ? n : firebase.firestore.FieldValue.delete(), catatanStatus: gv('f-stcat').trim() };
+    if(p.statusPelayanan) f.statusPelayanan = st;
+    await db.collection('pelayanan').doc(id).update(f);
+    await catatAudit('ubah','pelayanan', id, `Status kasus ${p.namaPeternak||'-'} (${p.jenisTernak||'-'}): ${sekarang} → ${st}`);
+    closeModal(); showToast('Status kasus diperbarui: '+st);
+  });
+};
 const hewanCatatanHtml = (p)=> `${escapeHtml(p.jenisTernak)||'-'}${p.jumlahTernak ? ` (${escapeHtml(fmtEkorSexDlmKurung(p))})` : ''}`;
 
 const batasBaris = {pelayanan:50, vaksinasi:50};
@@ -2760,7 +2850,7 @@ function renderPelayananTableRaw(list){
       <td>${fmtDate(p.tanggal)}</td>
       <td><b>${escapeHtml(p.jenisLayanan)||'-'}</b>${p.sistemPelayanan ? `<br><span class="sub-text">${escapeHtml(p.sistemPelayanan)}</span>` : ''}</td>
       <td>${selPemilikHtml(p)}</td>
-      <td>${hewanCatatanHtml(p)}${p.jenisPenyakit ? `<br><span class="sub-text">${escapeHtml(p.jenisPenyakit)}</span>` : ''}${tagPhmsCatatan(p)}</td>
+      <td>${hewanCatatanHtml(p)}${p.jenisPenyakit ? `<br><span class="sub-text">${escapeHtml(p.jenisPenyakit)}</span>` : ''}${statusKasusHtml(p)}${tagPhmsCatatan(p)}</td>
       <td>${escapeHtml(p.petugasNama)||'-'}<br>${roleBadge(p.petugasRole)}</td>
       <td>${tombolAksiHtml(p, 'editPelayanan')}</td>
     </tr>`).join('') + barisLebihHtml('pelayanan', totalSemua, 6);
@@ -2824,7 +2914,7 @@ const rekamHewanPelayanan = (h)=> ({ jenisTernak:h.jenis, jumlahTernak:h.jantan+
 /* ---------- Pilihan cepat Diagnosa (form Pelayanan) ----------
    Tambah/ubah daftar di dua baris berikut bila ada penyakit yang ingin dijadikan tombol baru. */
 const DIAGNOSA_PHMS_CEPAT = ['PMK / FMD','LSD','SE (Ngorok)','Rabies','Brucellosis','Anthrax','Surra','AI (Flu Burung)','Jembrana','ND (Tetelo)','ASF'];
-const DIAGNOSA_NONPHMS_CEPAT = ['Anemia','Avitaminosis / Defisiensi Mineral','BEF','Diare','Distokia','Endometritis','Enteritis','Extoparasitosis','Feline Calicivirus','Feline Panleukopenia','Fever','Fraktur','Grastetani','Helminthiasis','ISPA','Mastitis','Myiasis','Orf','Pink Eye','Pneumonia','Prolapsus Uteri','Retensio Secundinae','Scabiosis','Toksisitas','Tympani/Bloat','Vulnus'];   // urut abjad; tambah penyakit baru di sini
+const DIAGNOSA_NONPHMS_CEPAT = ['Anemia','Avitaminosis / Defisiensi Mineral','BEF','Diare','Distokia','Endometritis','Enteritis','Extoparasitosis','Feline Calicivirus','Feline Panleukopenia','Fever','Fraktur','Grastetani','Helminthiasis','ISPA','Mastitis','Myiasis','Orf','Pink Eye','Pneumonia','Prolapsus Uteri','Retensio Secundinae','Scabiosis','Toksisitas','Tympani/Bloat','Vulnus'];   // urut abjad; tambah penyakit baru di sini (pakai nama penyakit/latin, bukan metode pengobatan)
 function diagnosaCepatHtml(){
   const chip = (t, kelas)=> `<button type="button" class="dx-chip ${kelas}" data-dx="${escapeHtml(t)}" onclick="pilihDiagnosa(this)"><i></i>${escapeHtml(t)}</button>`;
   const urut = (a)=> a.slice().sort((x,y)=> x.localeCompare(y, 'id', {sensitivity:'base'}));
@@ -2965,7 +3055,8 @@ function kasusRowHtml(k={}, bisaHapus=true, buka=true){
     </div>
     <div class="row2">
       <div class="field"><label>Status Pelayanan <span class="req">*</span></label>
-        <select class="k-status">${opsiSelectHtml(STATUS_PELAYANAN, k.status)}</select>
+        <select class="k-status" onchange="this.dataset.auto=''">${opsiSelectHtml(STATUS_PELAYANAN, k.status)}</select>
+        <div class="hint">"Masih Sakit" otomatis menjadi "Sembuh" setelah 8 hari dari tanggal pengobatan. Pilih "Selesai" untuk tindakan suportif/pencegahan (vitamin, mineral, obat cacing) — status ini tidak berubah otomatis.</div>
       </div>
       <div class="field"><label>Status Kasus PHMS</label>
         <select class="k-phms" onchange="kPhmsDiubah(this)">${pilihanStatus.map(([v,l])=>`<option value="${v}" ${stPhms===v?'selected':''}>${l}</option>`).join('')}</select>
@@ -3032,9 +3123,23 @@ window.hapusKasus = function(btn){
   if(list.querySelectorAll('.kasus-row').length === 1){ const h = list.querySelector('.kasus-row .kasus-head'); if(h) h.innerHTML = ''; }
 };
 const pecahDaftar = (t)=> (t||'').split(/\s*[,;\n]\s*/).filter(Boolean);
+// Tindakan suportif/pencegahan (vitamin, mineral, obat cacing, dll): bukan kasus sakit, jadi disarankan "Selesai"
+const POLA_SUPORTIF = /avitaminosis|defisiensi|vitamin|mineral|pencegahan|suportif|tonikum|roboran|suplemen/i;
+// Helminthiasis (cacingan) diperlakukan sebagai kasus sakit: status awal "Masih Sakit" lalu otomatis "Sembuh" setelah 8 hari
+const POLA_CACING = /helminth|cacing|antelmintik|anthelmintik/i;
 window.kSinkron = function(el){
   const row = el.closest('.kasus-row'), dx = row.querySelector('.k-dx');
   const isi = pecahDaftar(dx.value).map(x=>x.toLowerCase());
+  {
+    const stEl = row.querySelector('.k-status');
+    const semuaSuportif = isi.length > 0 && isi.every(x=> POLA_SUPORTIF.test(x));
+    const semuaCacing = isi.length > 0 && isi.every(x=> POLA_CACING.test(x));
+    const saran = semuaSuportif ? 'Selesai' : semuaCacing ? 'Masih Sakit' : '';
+    if(stEl){
+      if(saran && (!stEl.value || stEl.dataset.auto === '1')){ stEl.value = saran; stEl.dataset.auto = '1'; }
+      else if(!saran && stEl.dataset.auto === '1'){ stEl.value = ''; stEl.dataset.auto = ''; }
+    }
+  }
   row.querySelectorAll('.dx-chip[data-dx]').forEach(c=> c.classList.toggle('aktif', isi.includes(c.dataset.dx.toLowerCase())));
   const st = row.querySelector('.k-phms'), peny = row.querySelector('.k-peny'), wrap = row.querySelector('.k-peny-wrap');
   const cocok = cocokPHMS(dx.value);
@@ -6665,7 +6770,7 @@ const KOLOM_FILTER = {
   pelayanan:{
     judul:'Daftar Kegiatan Pelayanan Kesehatan Hewan',
     kepala:['No','Tanggal','Jenis Layanan','Pemilik','ID Tag','Gampong','Kecamatan','Hewan','Penyakit / Diagnosa','Obat / Terapi','Status','Petugas'],
-    baris:(p,i)=>{ const a = alamatRec(p); return [i+1, fmtDate(p.tanggal), p.jenisLayanan||'-', p.namaPeternak||p.namaKegiatan||'-', idTagRec(p), a.desa, a.kec, p.jenisLayanan==='Pemeriksaan Kesehatan' ? '-' : `${p.jenisTernak||'-'} (${fmtEkorSexDlmKurung(p)})`, p.jenisPenyakit||'-', p.terapi||'-', p.statusPelayanan||p.status||'-', p.petugasNama||'-']; }
+    baris:(p,i)=>{ const a = alamatRec(p); return [i+1, fmtDate(p.tanggal), p.jenisLayanan||'-', p.namaPeternak||p.namaKegiatan||'-', idTagRec(p), a.desa, a.kec, p.jenisLayanan==='Pemeriksaan Kesehatan' ? '-' : `${p.jenisTernak||'-'} (${fmtEkorSexDlmKurung(p)})`, p.jenisPenyakit||'-', p.terapi||'-', statusTampil(p)||'-', p.petugasNama||'-']; }
   },
   vaksinasi:{
     judul:'Daftar Kegiatan Vaksinasi Hewan',
@@ -7534,7 +7639,7 @@ function ambilDataMentahPKH(startDate, endDate){
       spesies: p.jenisTernak || 'Lainnya',
       jumlah: Number(p.jumlahTernak)||0,
       obat: p.terapi || '-',
-      status: p.status || 'Sembuh'
+      status: statusTampil(p) || 'Sembuh'
     });
   });
   return hasil;
@@ -8024,7 +8129,7 @@ function susunBackupWorkbook(){
   const wb = XLSX.utils.book_new();
   const tambah = (nama, baris)=> XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(baris.length ? baris : [{Info:'Tidak ada data'}]), nama);
   tambah('Pemilik', peternakCache.map((x,i)=>({No:i+1, 'ID Tag':x.idTag||'-', Nama:x.nama||'-', Kecamatan:x.kecamatan||'-', Gampong:x.desa||'-', NIK:x.nik||'-', 'No HP':x.noHp||'-'})));
-  tambah('Pelayanan', pelayananCache.map((p,i)=>({No:i+1, Tanggal:tglBackup(p.tanggal), 'Jenis Layanan':p.jenisLayanan||'-', ...barisPemilik(p), ...barisHewan(p), Anamnesa:p.anamnesa||'', Diagnosa:p.jenisPenyakit||'', Obat:p.terapi||'', 'Status Pelayanan':p.status||'', 'Sistem Pelayanan':p.sistemPelayanan||'', 'Status PHMS':p.statusPHMS||'', 'Penyakit PHMS':p.penyakitPHMS||'', Petugas:p.petugasNama||'', Catatan:p.catatan||''})));
+  tambah('Pelayanan', pelayananCache.map((p,i)=>({No:i+1, Tanggal:tglBackup(p.tanggal), 'Jenis Layanan':p.jenisLayanan||'-', ...barisPemilik(p), ...barisHewan(p), Anamnesa:p.anamnesa||'', Diagnosa:p.jenisPenyakit||'', Obat:p.terapi||'', 'Status Pelayanan':statusTampil(p), 'Sistem Pelayanan':p.sistemPelayanan||'', 'Status PHMS':p.statusPHMS||'', 'Penyakit PHMS':p.penyakitPHMS||'', Petugas:p.petugasNama||'', Catatan:p.catatan||''})));
   tambah('Konsultasi', konsultasiCache.map((p,i)=>({No:i+1, Tanggal:tglBackup(p.tanggal), ...barisPemilik(p), ...barisHewan(p), 'Jenis Konsultasi':p.jenisPenyakit||'', Rincian:(p.hasilKonsultasi||'').replace(/\n/g,'; '), 'Status PHMS':p.statusPHMS||'', 'Penyakit PHMS':p.penyakitPHMS||'', Petugas:p.petugasNama||'', Catatan:p.catatan||''})));
   tambah('Pemeriksaan Kesehatan', pemeriksaanCache.map((p,i)=>({No:i+1, Tanggal:tglBackup(p.tanggal), ...barisPemilik(p), 'Kegiatan (data lama)':p.namaKegiatan||'', ...barisHewan(p), Identitas:p.identitasHewan||'', 'Suhu (C)':p.suhuTubuh ?? '', Tujuan:p.tujuanPemeriksaan||'', Hasil:p.hasilPemeriksaan||'', 'Nomor Dokumen':p.nomorDokumen||'', Dokter:p.dokterPemeriksa||p.petugasNama||'', 'Link PDF':p.linkLaporanPdf||'', Catatan:p.catatan||''})));
   tambah('Surveilans', surveilansCache.map((p,i)=>({No:i+1, Tanggal:tglBackup(p.tanggal), 'Jenis Surveilans':p.jenisSurveilans||'', Kecamatan:p.kecamatan||'', Gampong:p.desa||'', 'Status Gampong PHMS':p.statusGampongPHMS||'', Lokasi:p.lokasi||'', Responden:p.namaPeternak||'', 'Jenis Hewan':p.jenisTernak||'', 'Dugaan Penyakit':p.dugaanPenyakit||'', 'Populasi Berisiko':p.populasi ?? '', 'Jumlah Kasus':p.jumlahKasus ?? '', 'Jumlah Mati':p.jumlahMati ?? '', Sampel:p.sampel||'', 'Hasil/Tindak Lanjut':p.tindakLanjut||'', Petugas:p.petugasNama||''})));
