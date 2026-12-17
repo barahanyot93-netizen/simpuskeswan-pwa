@@ -4477,11 +4477,11 @@ function renderVaksinasiTableRaw(list){
 /* ---------- Pencarian & filter tabel Pelayanan / Vaksinasi ---------- */
 const FILTER_CFG = {
   pelayanan:{
-    cache:()=>pelayananCache, raw:(l)=>renderPelayananTableRaw(l), hewan:'jenisTernak', phms:true, pesanKosong:'Tidak ada data pelayanan yang cocok dengan filter.', kolom:6,
+    cache:()=>pelayananCache, raw:(l)=>renderPelayananTableRaw(l), hewan:'jenisTernak', phms:true, status:true, penyakit:true, pemilik:true, pesanKosong:'Tidak ada data pelayanan yang cocok dengan filter.', kolom:6,
     cari:(p)=>[p.jenisLayanan,p.namaPeternak,p.desa,p.kecamatan,p.jenisPenyakit,p.terapi,p.anamnesa,p.petugasNama,idTagRec(p),p.jenisTernak,p.penyakitPHMS],
   },
   vaksinasi:{
-    cache:()=>vaksinasiCache, raw:(l)=>renderVaksinasiTableRaw(l), hewan:'jenisHewan', phms:false, pesanKosong:'Tidak ada data vaksinasi yang cocok dengan filter.', kolom:7,
+    cache:()=>vaksinasiCache, raw:(l)=>renderVaksinasiTableRaw(l), hewan:'jenisHewan', phms:false, pemilik:true, pesanKosong:'Tidak ada data vaksinasi yang cocok dengan filter.', kolom:7,
     cari:(v)=>[v.jenisVaksin,v.namaPeternak,v.desa,v.kecamatan,v.merkVaksin,v.nik,v.noBatch,v.petugasNama,idTagRec(v),v.jenisHewan],
   }
 };
@@ -4495,7 +4495,10 @@ function bangunBarFilter(jenis){
     <div class="flt-item"><label>Kecamatan</label><select id="f-${jenis}-kec"><option value="">Semua</option>${KECAMATAN_DIIZINKAN.map(k=>`<option>${escapeHtml(k)}</option>`).join('')}</select></div>
     <div class="flt-item"><label>Jenis Hewan</label><select id="f-${jenis}-hewan"><option value="">Semua</option>${JENIS_HEWAN.map(h=>`<option>${escapeHtml(h)}</option>`).join('')}</select></div>
     <div class="flt-item"><label>Petugas</label><select id="f-${jenis}-petugas"><option value="">Semua</option></select></div>
+    ${c.pemilik ? `<div class="flt-item"><label>Pemilik</label><input type="text" id="f-${jenis}-pemilik" list="dl-${jenis}-pemilik" placeholder="Ketik nama pemilik" autocomplete="off"><datalist id="dl-${jenis}-pemilik"></datalist></div>` : ''}
+    ${c.penyakit ? `<div class="flt-item"><label>Jenis Penyakit</label><select id="f-${jenis}-penyakit"><option value="">Semua</option></select></div>` : ''}
     ${c.phms ? `<div class="flt-item"><label>Status PHMS</label><select id="f-${jenis}-phms"><option value="">Semua</option><option value="Suspect">Suspect</option><option value="Tertular">Tertular</option><option value="Tidak">Bukan PHMS</option></select></div>` : ''}
+    ${c.status ? `<div class="flt-item"><label>Status Kasus</label><select id="f-${jenis}-status"><option value="">Semua</option>${STATUS_PELAYANAN.map(t=>`<option>${escapeHtml(t)}</option>`).join('')}</select></div>` : ''}
     <div class="flt-item" style="flex:0 0 auto;"><label>&nbsp;</label><button type="button" class="btn btn-ghost btn-sm" id="f-${jenis}-reset">Reset</button></div>
     <div class="flt-item" style="flex:0 0 auto;"><label>&nbsp;</label><button type="button" class="btn btn-ghost btn-sm" id="f-${jenis}-lama">Muat data lama</button></div>
     <div class="flt-item" style="flex:0 0 auto;"><label>&nbsp;</label><button type="button" class="btn btn-primary btn-sm" id="f-${jenis}-cetak" style="width:auto;">🖨️ Cetak / PDF</button></div>
@@ -4525,10 +4528,23 @@ function terapkanFilter(jenis){
     const nama = [...new Set(semua.map(x=>x.petugasNama).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
     selP.innerHTML = '<option value="">Semua</option>' + nama.map(n=>`<option ${n===dipilih?'selected':''}>${escapeHtml(n)}</option>`).join('');
   }
+  // pilihan Jenis Penyakit & saran nama Pemilik dari data yang ada
+  const selPen = document.getElementById('f-'+jenis+'-penyakit');
+  if(selPen){
+    const dipilih = selPen.value;
+    const daftar = [...new Set(semua.flatMap(x=> pecahDaftar(x.jenisPenyakit)))].sort((a,b)=>a.localeCompare(b,'id'));
+    if(dipilih && !daftar.includes(dipilih)) daftar.push(dipilih);
+    selPen.innerHTML = '<option value="">Semua</option>' + daftar.map(n=>`<option ${n===dipilih?'selected':''}>${escapeHtml(n)}</option>`).join('');
+  }
+  const dlPem = document.getElementById('dl-'+jenis+'-pemilik');
+  if(dlPem){
+    const namaP = [...new Set(semua.map(x=>x.namaPeternak).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+    dlPem.innerHTML = namaP.map(n=>`<option value="${escapeHtml(n)}"></option>`).join('');
+  }
   const q = (document.getElementById('search-'+jenis)?.value || '').trim().toLowerCase();
   const dari = g('dari') ? new Date(g('dari')+'T00:00:00') : null;
   const sampai = g('sampai') ? new Date(g('sampai')+'T23:59:59') : null;
-  const kec = g('kec'), hewan = g('hewan'), petugas = g('petugas'), phms = c.phms ? g('phms') : '';
+  const kec = g('kec'), hewan = g('hewan'), petugas = g('petugas'), phms = c.phms ? g('phms') : '', statusK = c.status ? g('status') : '', penyakitK = c.penyakit ? g('penyakit') : '', pemilikK = c.pemilik ? g('pemilik').trim().toLowerCase() : '';
   const hasil = semua.filter(x=>{
     if(dari || sampai){
       const dt = x.tanggal?.toDate ? x.tanggal.toDate() : new Date(x.tanggal);
@@ -4538,6 +4554,9 @@ function terapkanFilter(jenis){
     if(kec && alamatRec(x).kec !== kec) return false;
     if(hewan && x[c.hewan] !== hewan) return false;
     if(petugas && x.petugasNama !== petugas) return false;
+    if(statusK && statusTampil(x) !== statusK) return false;
+    if(penyakitK && !pecahDaftar(x.jenisPenyakit).includes(penyakitK)) return false;
+    if(pemilikK && !String(x.namaPeternak||'').toLowerCase().includes(pemilikK)) return false;
     if(phms){
       const st = x.statusPHMS || 'Tidak';
       if(phms==='Tidak' ? (st==='Suspect' || st==='Tertular') : st!==phms) return false;
@@ -4545,7 +4564,7 @@ function terapkanFilter(jenis){
     if(q && !c.cari(x).some(v=>String(v||'').toLowerCase().includes(q))) return false;
     return true;
   });
-  const aktif = q || dari || sampai || kec || hewan || petugas || phms;
+  const aktif = q || dari || sampai || kec || hewan || petugas || phms || statusK || penyakitK || pemilikK;
   hasilFilterTerakhir[jenis] = {hasil, ket: ketFilter(jenis)};
   // rentang tanggal lebih lama dari jendela data: muat otomatis lalu tampilkan ulang
   if(dari && dari < batasJendelaData && !sedangMuatLama && (!dataLamaDariTgl || dari < dataLamaDariTgl)){
@@ -6761,6 +6780,9 @@ function ketFilter(jenis){
   if(g('kec')) bagian.push('Kecamatan: ' + g('kec'));
   if(g('hewan')) bagian.push('Jenis Hewan: ' + g('hewan'));
   if(g('petugas')) bagian.push('Petugas: ' + g('petugas'));
+  if(g('pemilik').trim()) bagian.push('Pemilik: ' + g('pemilik').trim());
+  if(g('penyakit')) bagian.push('Penyakit: ' + g('penyakit'));
+  if(g('status')) bagian.push('Status Kasus: ' + g('status'));
   if(g('phms')) bagian.push('Status PHMS: ' + ({Tidak:'Bukan PHMS'}[g('phms')] || g('phms')));
   if(q) bagian.push(`Kata kunci: "${q}"`);
   return bagian.length ? bagian.join(' · ') : 'Semua data (tanpa filter)';
