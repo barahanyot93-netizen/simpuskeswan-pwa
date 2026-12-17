@@ -1,3 +1,3 @@
 # simpuskeswan-pwa
-versi 2.2
-Pemeliharaan SIMPUSKESWAN
+versi 2.5
+Pembaharuan SIMPUSKESWAN
