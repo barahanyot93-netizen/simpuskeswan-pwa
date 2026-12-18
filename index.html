@@ -592,6 +592,7 @@
         <li class="nav-item active" data-page="dashboard"><span class="ic">🏠</span> Dashboard</li>
         <li class="nav-item" data-page="pelayanan"><span class="ic">💉</span> Pelayanan</li>
         <li class="nav-item" data-page="vaksinasi"><span class="ic">🦠</span> Vaksinasi</li>
+        <li class="nav-item" data-page="peternak"><span class="ic">👤</span> Pemilik</li>
         <li class="nav-item" data-page="konsultasi"><span class="ic">💬</span> Konsultasi</li>
         <li class="nav-item" data-page="pemeriksaan"><span class="ic">🩺</span> Pemeriksaan Kesehatan Hewan</li>
         <li class="nav-item" data-page="surveilans"><span class="ic">🔎</span> Surveilans Epidemiologi</li>
@@ -727,6 +728,23 @@
               <table>
                 <thead><tr><th>Tanggal</th><th>Jenis Layanan</th><th>Pemilik</th><th>Hewan / Diagnosa</th><th>Petugas</th><th></th></tr></thead>
                 <tbody id="table-pelayanan"><tr><td class="empty-row" colspan="6">Memuat data...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- PEMILIK HEWAN -->
+        <div class="page" id="page-peternak">
+          <div class="panel">
+            <div class="section-head">
+              <h3>Pemilik</h3>
+              <div class="search-box"><span class="ic">🔍</span><input type="text" id="search-peternak" placeholder="Cari pemilik atau Gampong..."></div>
+            </div>
+            <div class="hint" id="info-peternak" style="margin-bottom:10px;"></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Pemilik</th><th>Gampong</th><th>Kecamatan</th><th>Pelayanan</th><th>Vaksinasi</th><th>Konsultasi</th><th>Terakhir</th><th></th></tr></thead>
+                <tbody id="table-peternak"><tr><td class="empty-row" colspan="8">Memuat data...</td></tr></tbody>
               </table>
             </div>
           </div>
@@ -1382,7 +1400,7 @@
           <div class="panel" style="max-width:460px;" id="panel-gabung-akun">
             <h3>Gabungkan Akun Duplikat</h3>
             <p style="font-size:12.5px; color:var(--text-muted); margin:0 0 14px;">
-              Pakai ini kalau satu petugas ternyata punya <b>dua akun/UID berbeda</b> (misalnya pernah daftar ulang), sehingga data lamanya terpisah di dua identitas. Semua data Peternak, Ternak, Pelayanan & Vaksinasi milik akun lama akan dipindah kepemilikannya ke akun yang benar.
+              Pakai ini kalau satu petugas ternyata punya <b>dua akun/UID berbeda</b> (misalnya pernah daftar ulang), sehingga data lamanya terpisah di dua identitas. Semua data Pemilik, Ternak, Pelayanan & Vaksinasi milik akun lama akan dipindah kepemilikannya ke akun yang benar.
             </p>
             <div class="field" style="margin-bottom:10px;">
               <label>UID Akun Duplikat (lama)</label>
@@ -1921,6 +1939,7 @@ const pageTitles = {
   dashboard:['Dashboard','Ringkasan kegiatan Puskeswan Wilayah II'],
   pelayanan:['Pelayanan','Pengobatan dan Bedah Minor: entri pemilik, hewan, dan pelayanan dalam satu formulir'],
   konsultasi:['Konsultasi','Catatan konsultasi kepada pemilik hewan'],
+  peternak:['Pemilik','Daftar pemilik hewan beserta riwayat pelayanan, vaksinasi dan konsultasi'],
   pemeriksaan:['Pemeriksaan Kesehatan Hewan','Pemeriksaan kesehatan hewan untuk perdagangan, pengiriman, pemotongan dan kontes'],
   surveilans:['Surveilans Epidemiologi','Pencatatan surveilans pasif dan aktif, dugaan penyakit, populasi berisiko dan status Gampong PHMS'],
   biosecurity:['Biosecurity','Penilaian penerapan biosecurity pada kandang, peternakan dan lokasi pemeliharaan'],
@@ -1949,6 +1968,7 @@ document.querySelectorAll('.nav-item').forEach(item=>{
     document.getElementById('page-'+p).classList.add('active');
     document.getElementById('page-title').textContent = pageTitles[p][0];
     document.getElementById('page-sub').textContent = pageTitles[p][1];
+    if(p === 'peternak' && window.renderPeternak) window.renderPeternak();
     document.getElementById('sidebar').classList.remove('open');
     document.getElementById('sidebar-overlay').classList.remove('show');
   });
@@ -2814,8 +2834,12 @@ window.ubahStatusKasus = function(id){
         <select id="f-stbaru"><option value="">Pilih...</option><option>Sembuh</option><option>Mati</option><option>Potong Paksa</option></select></div>
       <div class="field"><label>Tanggal Kejadian (sesuai laporan pemilik) <span class="req">*</span></label>
         <input type="date" id="f-sttgl" value="${tglInputValue()}"></div>
-      <div class="field"><label>Jumlah Ekor Terdampak (boleh dikosongkan)</label>
-        <input type="number" id="f-stjml" min="1" max="${Number(p.jumlahTernak)||''}" placeholder="mis. 1"></div>
+      ${((Number(p.jantan)||0)+(Number(p.betina)||0)) > 0 ? `
+      <div class="field"><label>Ekor Terdampak (boleh dikosongkan; isi bila hanya sebagian ekor)</label>
+        <div style="display:flex; gap:10px;"><input type="number" id="f-stjan" min="0" max="${Number(p.jantan)||0}" placeholder="♂ jantan (maks ${Number(p.jantan)||0})"><input type="number" id="f-stbet" min="0" max="${Number(p.betina)||0}" placeholder="♀ betina (maks ${Number(p.betina)||0})"></div></div>` : `
+      <div class="field"><label>Jumlah Ekor Terdampak (boleh dikosongkan; isi bila hanya sebagian ekor)</label>
+        <input type="number" id="f-stjml" min="1" max="${Number(p.jumlahTernak)||''}" placeholder="mis. 1"></div>`}
+      <div class="hint">Bila hanya sebagian ekor yang terdampak (mis. 1 dari 4 ekor mati), kasus otomatis <b>dipecah</b>: ekor terdampak menjadi catatan baru dengan status baru, sisanya tetap di catatan ini.</div>
       <div class="field"><label>Keterangan (boleh dikosongkan)</label>
         <input type="text" id="f-stcat" maxlength="200" placeholder="mis. dilaporkan pemilik lewat telepon"></div>
     </div>`, async ()=>{
@@ -2824,8 +2848,31 @@ window.ubahStatusKasus = function(id){
     const tp = tglInputValue(p.tanggal);
     if(tgl < tp) throw new FieldError('f-sttgl','Tanggal kejadian tidak boleh sebelum tanggal pengobatan');
     if(tgl > tglInputValue()) throw new FieldError('f-sttgl','Tanggal kejadian tidak boleh di masa depan');
-    const jml = gv('f-stjml'); const n = jml ? Math.floor(Number(jml)) : 0;
-    if(jml && (n < 1 || (p.jumlahTernak && n > Number(p.jumlahTernak)))) throw new FieldError('f-stjml',`Jumlah ekor terdampak harus 1 sampai ${p.jumlahTernak}`);
+    const total = Number(p.jumlahTernak)||0, adaSex = ((Number(p.jantan)||0)+(Number(p.betina)||0)) > 0;
+    let n = 0, jan = 0, bet = 0;
+    if(adaSex){
+      jan = Math.floor(Number(gv('f-stjan'))||0); bet = Math.floor(Number(gv('f-stbet'))||0);
+      if(jan < 0 || jan > (Number(p.jantan)||0)) throw new FieldError('f-stjan',`Jantan terdampak harus 0 sampai ${Number(p.jantan)||0}`);
+      if(bet < 0 || bet > (Number(p.betina)||0)) throw new FieldError('f-stbet',`Betina terdampak harus 0 sampai ${Number(p.betina)||0}`);
+      n = jan + bet;
+    }else{
+      const jml = gv('f-stjml'); n = jml ? Math.floor(Number(jml)) : 0;
+      if(jml && (n < 1 || (total && n > total))) throw new FieldError('f-stjml',`Jumlah ekor terdampak harus 1 sampai ${total}`);
+    }
+    if(n > 0 && total > 0 && n < total){
+      // Pecah kasus: ekor terdampak -> catatan baru; sisanya tetap pada catatan ini
+      const baru = {}; Object.keys(p).forEach(k=>{ if(k!=='id' && k!=='sembuhOtomatis' && k!=='jumlahStatus' && p[k] !== undefined) baru[k] = p[k]; });
+      Object.assign(baru, { jumlahTernak:n, status:st, tanggalStatus:tgl, statusManual:true, pecahDari:id, catatanStatus: gv('f-stcat').trim(),
+        createdBy: isAdminUser ? (p.createdBy || currentUser.uid) : currentUser.uid });
+      if(adaSex){ baru.jantan = jan; baru.betina = bet; }
+      if(p.statusPelayanan) baru.statusPelayanan = st;
+      const sisa = { jumlahTernak: total - n }; if(adaSex){ sisa.jantan = (Number(p.jantan)||0) - jan; sisa.betina = (Number(p.betina)||0) - bet; }
+      const refBaru = db.collection('pelayanan').doc(), b = db.batch();
+      b.update(db.collection('pelayanan').doc(id), sisa); b.set(refBaru, baru); await b.commit();
+      await catatAudit('ubah','pelayanan', id, `Kasus ${p.namaPeternak||'-'} (${p.jenisTernak||'-'}) dipecah: ${n} ekor → ${st}, sisa ${total-n} ekor tetap ${sekarang}`);
+      closeModal(); showToast(`Kasus dipecah: ${n} ekor ${st}, sisa ${total-n} ekor tetap ${sekarang}`);
+      return;
+    }
     const f = { status: st, tanggalStatus: tgl, statusManual: true, sembuhOtomatis: firebase.firestore.FieldValue.delete(),
       jumlahStatus: n ? n : firebase.firestore.FieldValue.delete(), catatanStatus: gv('f-stcat').trim() };
     if(p.statusPelayanan) f.statusPelayanan = st;
@@ -2835,6 +2882,53 @@ window.ubahStatusKasus = function(id){
   });
 };
 const hewanCatatanHtml = (p)=> `${escapeHtml(p.jenisTernak)||'-'}${p.jumlahTernak ? ` (${escapeHtml(fmtEkorSexDlmKurung(p))})` : ''}`;
+
+
+/* ---------- Halaman Peternak: pemilik dikelompokkan dari data Pelayanan, Vaksinasi dan Konsultasi ---------- */
+(function(){
+  let grup = {};
+  const kunci = (r)=>{ const a = alamatRec(r); return (r.namaPeternak||'').trim().toLowerCase().replace(/\s+/g,' ') + '|' + String(a.desa||'').toLowerCase(); };
+  const tglKey = (r)=> { try{ return tglInputValue(r.tanggal) || ''; }catch(e){ return ''; } };
+  function kumpulkan(){
+    grup = {};
+    const tambah = (daftar, jenis)=> (daftar||[]).forEach(r=>{
+      if(!r || !(r.namaPeternak||'').trim()) return;
+      const k = kunci(r), a = alamatRec(r);
+      const g = grup[k] || (grup[k] = { k, nama:(r.namaPeternak||'').trim(), desa:a.desa, kec:a.kec, rek:[], n:{pel:0, vak:0, kon:0}, terakhir:'' });
+      g.rek.push({ r, jenis }); g.n[jenis]++;
+      const t = tglKey(r); if(t > g.terakhir){ g.terakhir = t; g.terakhirRaw = r.tanggal; }
+    });
+    tambah(pelayananCache, 'pel'); tambah(vaksinasiCache, 'vak'); tambah(konsultasiCache, 'kon');
+  }
+  window.renderPeternak = function(){
+    const tb = document.getElementById('table-peternak'); if(!tb) return;
+    kumpulkan();
+    const q = (document.getElementById('search-peternak')?.value || '').trim().toLowerCase();
+    let daftar = Object.values(grup).filter(g=> !q || (g.nama+' '+g.desa+' '+g.kec).toLowerCase().includes(q));
+    daftar.sort((a,b)=> a.nama.localeCompare(b.nama,'id'));
+    document.getElementById('info-peternak').textContent = `${daftar.length} pemilik${q ? ' cocok dengan pencarian' : ''} dari data 24 bulan terakhir.`;
+    if(!daftar.length){ tb.innerHTML = '<tr><td class="empty-row" colspan="8">Tidak ada pemilik yang cocok.</td></tr>'; return; }
+    tb.innerHTML = daftar.slice(0,200).map(g=>`<tr>
+      <td><b>${escapeHtml(g.nama)}</b></td><td>${escapeHtml(g.desa)}</td><td>${escapeHtml(g.kec)}</td>
+      <td>${g.n.pel}</td><td>${g.n.vak}</td><td>${g.n.kon}</td><td>${g.terakhirRaw ? fmtDate(g.terakhirRaw) : '-'}</td>
+      <td><button class="btn btn-ghost btn-sm" data-k="${escapeHtml(g.k)}" onclick="riwayatPeternak(this.dataset.k)">Riwayat</button></td></tr>`).join('')
+      + (daftar.length > 200 ? `<tr><td colspan="8" class="empty-row">Menampilkan 200 pertama dari ${daftar.length}. Persempit dengan kotak cari.</td></tr>` : '');
+  };
+  window.riwayatPeternak = function(k){
+    const g = grup[k]; if(!g) return;
+    const baris = g.rek.slice().sort((a,b)=> tglKey(b.r).localeCompare(tglKey(a.r))).map(({r,jenis})=>{
+      const hewan = `${escapeHtml(r.jenisTernak || r.jenisHewan || '-')}${(r.jumlahTernak||r.jumlahHewan) ? ' · ' + escapeHtml(String(r.jumlahTernak||r.jumlahHewan)) + ' ekor' : ''}`;
+      const layanan = jenis === 'vak' ? 'Vaksinasi' : (r.jenisLayanan || (jenis === 'kon' ? 'Konsultasi' : 'Pelayanan'));
+      const ket = jenis === 'vak' ? (r.jenisVaksin || '-') : (r.jenisPenyakit || '-');
+      const st = jenis === 'pel' ? (statusTampil(r) || '-') : '-';
+      return `<tr><td>${fmtDate(r.tanggal)}</td><td>${escapeHtml(layanan)}</td><td>${hewan}</td><td>${escapeHtml(ket)}</td><td>${escapeHtml(st)}</td></tr>`;
+    }).join('');
+    modalTanpaBatas = true;
+    openModal(`Riwayat: ${g.nama}`, `<div class="hint">${escapeHtml(g.desa)}, ${escapeHtml(g.kec)} · ${g.n.pel} pelayanan, ${g.n.vak} vaksinasi, ${g.n.kon} konsultasi</div>
+      <div class="table-wrap" style="max-height:55vh; overflow:auto;"><table><thead><tr><th>Tanggal</th><th>Layanan</th><th>Hewan</th><th>Diagnosa / Vaksin</th><th>Status</th></tr></thead><tbody>${baris}</tbody></table></div>`, ()=> closeModal());
+  };
+  document.getElementById('search-peternak')?.addEventListener('input', ()=> window.renderPeternak());
+})();
 
 const batasBaris = {pelayanan:50, vaksinasi:50};
 window.lebihBanyakBaris = (jenis)=>{ batasBaris[jenis] += 50; terapkanFilter(jenis); };
@@ -3250,7 +3344,7 @@ function pelayananFormHtml(p={}, edit=false, grupData=null){
     </div>
     ${anamnesaDatalistHtml()}
     <div class="field hewan-kasus-blok"><label>Hewan &amp; Kasus yang Ditangani <span class="req">*</span></label>
-      <div class="hint">Contoh: peternak A memiliki Sapi (Diare 2 ekor, Helminthiasis 3 ekor) dan Kerbau (Avitaminosis 2 ekor, Fraktur 1 ekor, Tympani 1 ekor): pilih spesies Sapi lalu tambahkan penyakit kedua, kemudian klik "+ Tambah Spesies Lain" untuk Kerbau.</div>
+      <div class="hint">Contoh: pemilik A memiliki Sapi (Diare 2 ekor, Helminthiasis 3 ekor) dan Kerbau (Avitaminosis 2 ekor, Fraktur 1 ekor, Tympani 1 ekor): pilih spesies Sapi lalu tambahkan penyakit kedua, kemudian klik "+ Tambah Spesies Lain" untuk Kerbau.</div>
       <div id="spesies-grup-list">${grupData ? grupData.map(g=> grupSpesiesHtml(g, true)).join('') : grupSpesiesHtml({kasus:[{}]}, true)}</div>
       <button type="button" class="btn btn-accent btn-sm" onclick="tambahSpesiesGrup()">+ Tambah Spesies Lain</button>
     </div>
@@ -4478,11 +4572,11 @@ function renderVaksinasiTableRaw(list){
 const FILTER_CFG = {
   pelayanan:{
     cache:()=>pelayananCache, raw:(l)=>renderPelayananTableRaw(l), hewan:'jenisTernak', phms:true, status:true, penyakit:true, pemilik:true, pesanKosong:'Tidak ada data pelayanan yang cocok dengan filter.', kolom:6,
-    cari:(p)=>[p.jenisLayanan,p.namaPeternak,p.desa,p.kecamatan,p.jenisPenyakit,p.terapi,p.anamnesa,p.petugasNama,idTagRec(p),p.jenisTernak,p.penyakitPHMS],
+    cari:(p)=>[p.jenisLayanan,p.namaPeternak,p.namaKegiatan,alamatRec(p).desa,alamatRec(p).kec,p.desa,p.kecamatan,p.hasilKonsultasi,p.catatanStatus,p.jenisPenyakit,p.terapi,p.anamnesa,p.petugasNama,idTagRec(p),p.jenisTernak,p.penyakitPHMS,statusTampil(p),'status '+statusTampil(p)],
   },
   vaksinasi:{
     cache:()=>vaksinasiCache, raw:(l)=>renderVaksinasiTableRaw(l), hewan:'jenisHewan', phms:false, pemilik:true, pesanKosong:'Tidak ada data vaksinasi yang cocok dengan filter.', kolom:7,
-    cari:(v)=>[v.jenisVaksin,v.namaPeternak,v.desa,v.kecamatan,v.merkVaksin,v.nik,v.noBatch,v.petugasNama,idTagRec(v),v.jenisHewan],
+    cari:(v)=>[v.jenisVaksin,v.namaPeternak,alamatRec(v).desa,alamatRec(v).kec,v.desa,v.kecamatan,v.merkVaksin,v.nik,v.noBatch,v.petugasNama,idTagRec(v),v.jenisHewan],
   }
 };
 function bangunBarFilter(jenis){
@@ -5150,9 +5244,9 @@ const KECEPATAN_BANNER = {'Lambat':40, 'Normal':65, 'Cepat':95};
 const CONTOH_BANNER = [
   ['Ucapan', 'Selamat Hari Raya Idul Fitri. Mohon maaf lahir dan batin dari seluruh keluarga besar UPTD Puskeswan Wilayah II, Dinas Perkebunan dan Peternakan Kabupaten Aceh Barat.'],
   ['Ucapan', 'Selamat Hari Raya Idul Adha. Semoga ibadah kurban kita diterima Allah SWT. Hubungi Puskeswan untuk pemeriksaan kesehatan hewan kurban.'],
-  ['Ucapan', 'Selamat Tahun Baru. Semoga tahun ini membawa kesehatan dan kemajuan bagi peternak Aceh Barat.'],
-  ['Ucapan', 'Dirgahayu Republik Indonesia. Dari UPTD Puskeswan Wilayah II untuk peternak Aceh Barat.'],
-  ['Pengumuman', 'Kegiatan vaksinasi di Gampong ... tanggal ... Peternak diharapkan menyiapkan ternaknya.'],
+  ['Ucapan', 'Selamat Tahun Baru. Semoga tahun ini membawa kesehatan dan kemajuan bagi pemilik hewan di Aceh Barat.'],
+  ['Ucapan', 'Dirgahayu Republik Indonesia. Dari UPTD Puskeswan Wilayah II untuk pemilik hewan di Aceh Barat.'],
+  ['Pengumuman', 'Kegiatan vaksinasi di Gampong ... tanggal ... Pemilik diharapkan menyiapkan hewannya.'],
   ['Penting', 'Waspada PMK: segera laporkan ternak yang mulutnya berliur atau kukunya luka kepada petugas Puskeswan.'],
   ['Berita', 'Tulis berita atau kabar terbaru kegiatan Puskeswan di sini.']
 ];
@@ -7478,7 +7572,7 @@ document.getElementById('btn-excel-laporan').addEventListener('click', ()=>{
       const alamat = cariAlamatPeternakExcel(v.namaPeternak, v);
       return {
         No: i+1, Tanggal: fmtDate(v.tanggal), 'Jenis Vaksin': v.jenisVaksin||'-', 'Merk Vaksin': v.merkVaksin||'-',
-        Peternak: v.namaPeternak||'-', Desa: alamat.desa, Kecamatan: alamat.kecamatan,
+        Pemilik: v.namaPeternak||'-', Desa: alamat.desa, Kecamatan: alamat.kecamatan,
         'Jumlah Ternak': v.jumlahTernak||0, '♂ Jantan': v.jantan||0, '♀ Betina': v.betina||0,
         Petugas: v.petugasNama||'-'
       };
@@ -8290,7 +8384,7 @@ document.getElementById('btn-gabung-akun').addEventListener('click', async ()=>{
   const petugasDariDikenal = petugasCache.find(p=>p.id===uidDari);
   const petugasKe = petugasCache.find(p=>p.id===uidKe);
   const labelDari = petugasDariDikenal ? `${petugasDariDikenal.nama} (${petugasDariDikenal.email})` : `UID ${uidDari} (akun ini sudah tidak ada di Data Petugas)`;
-  if(!confirm(`Pindahkan SEMUA data (Peternak, Ternak, Pelayanan, Vaksinasi) milik "${labelDari}" ke "${petugasKe?.nama||'-'} (${petugasKe?.email||'-'})"?\n\nTindakan ini tidak bisa dibatalkan otomatis.`)) return;
+  if(!confirm(`Pindahkan SEMUA data (Pemilik, Ternak, Pelayanan, Vaksinasi) milik "${labelDari}" ke "${petugasKe?.nama||'-'} (${petugasKe?.email||'-'})"?\n\nTindakan ini tidak bisa dibatalkan otomatis.`)) return;
   const btn = document.getElementById('btn-gabung-akun');
   btn.disabled = true; btn.textContent = 'Menggabungkan...';
   hasilBox.innerHTML = 'Sedang memindahkan data...';
@@ -8317,7 +8411,7 @@ document.getElementById('btn-gabung-akun').addEventListener('click', async ()=>{
       `Menggabungkan akun duplikat (UID ${uidDari}) ke "${petugasKe?.nama||'-'}": ${totalDipindah} data dipindahkan (P:${hasilPerKoleksi.peternak} T:${hasilPerKoleksi.ternak} Yan:${hasilPerKoleksi.pelayanan} Vak:${hasilPerKoleksi.vaksinasi})${nonaktifkanLama && petugasDariDikenal ? ', akun lama dinonaktifkan' : ''}`);
     hasilBox.innerHTML = `
       ✅ Data berhasil dipindahkan ke <b>${escapeHtml(petugasKe?.nama||'-')}</b>:<br>
-      &nbsp;&nbsp;• Peternak: ${hasilPerKoleksi.peternak} data<br>
+      &nbsp;&nbsp;• Pemilik: ${hasilPerKoleksi.peternak} data<br>
       &nbsp;&nbsp;• Ternak: ${hasilPerKoleksi.ternak} data<br>
       &nbsp;&nbsp;• Pelayanan: ${hasilPerKoleksi.pelayanan} data<br>
       &nbsp;&nbsp;• Vaksinasi: ${hasilPerKoleksi.vaksinasi} data<br>
